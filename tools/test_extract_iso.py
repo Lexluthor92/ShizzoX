@@ -156,6 +156,16 @@ class ExtractionTests(unittest.TestCase):
                 (root / "private/launcher.json").write_text(json.dumps(saved))
                 self.assertEqual(saved_launcher_settings(root)["RECOMP_TITLE_IDLE"], expected)
 
+    def test_saved_window_mode_setting(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "private").mkdir()
+            for saved, expected in (({}, None), ({"windowMode": "borderless"}, "borderless"),
+                                    ({"windowMode": "windowed"}, "windowed"),
+                                    ({"windowMode": "legacy"}, None), ({"windowMode": True}, None)):
+                (root / "private/launcher.json").write_text(json.dumps(saved))
+                self.assertEqual(saved_launcher_settings(root).get("RECOMP_D3D_WINDOW_MODE"), expected)
+
     def test_saved_demo_cut_hold_setting(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

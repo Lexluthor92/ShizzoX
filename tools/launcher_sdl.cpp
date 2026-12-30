@@ -304,7 +304,7 @@ SDL_Texture *loadArt(SDL_Renderer *renderer, const fs::path &path)
 }
 
 // --- Pages and their controls ----------------------------------------------
-enum Id { RESOLUTION, MSAA, FOG, VOLUME, SHUFFLE, UNLOCK, DEMO_CUT, FREE_CAMERA, IDLE, ISO, BROWSE, START_BUILD, PLAY, UPDATE, MUSIC };
+enum Id { RESOLUTION, MSAA, FOG, FULLSCREEN, VOLUME, SHUFFLE, UNLOCK, DEMO_CUT, FREE_CAMERA, IDLE, ISO, BROWSE, START_BUILD, PLAY, UPDATE, MUSIC };
 enum class Kind { Choice, Toggle, Button };
 
 struct Control {
@@ -378,6 +378,7 @@ struct Launcher {
             std::end(kHeights), height) - std::begin(kHeights)) - 1);
         choice[MSAA] = indexOf(kSamples, json.number("msaa", 1), 0);
         choice[FOG] = json.flag("fog", true);
+        choice[FULLSCREEN] = json.text("windowMode") == "borderless";
         choice[VOLUME] = indexOf(kVolumes, json.number("volume", 100), 0);
         choice[SHUFFLE] = json.flag("shuffle", false);
         choice[UNLOCK] = json.flag("unlock_swimsuits", false);
@@ -394,6 +395,9 @@ struct Launcher {
         json.set("height", std::to_string(kHeights[choice[RESOLUTION]]));
         json.set("msaa", std::to_string(kSamples[choice[MSAA]]));
         json.set("fog", flag(choice[FOG]));
+        // launcher.ps1's Display mode; its "legacy" is left alone when this is off.
+        if (choice[FULLSCREEN]) json.set("windowMode", Json::quote("borderless"));
+        else if (json.text("windowMode") == "borderless") json.set("windowMode", Json::quote("windowed"));
         json.set("volume", std::to_string(kVolumes[choice[VOLUME]]));
         json.set("shuffle", flag(choice[SHUFFLE]));
         json.set("unlock_swimsuits", flag(choice[UNLOCK]));
@@ -469,6 +473,7 @@ struct Launcher {
             add(RESOLUTION, Kind::Choice, "Resolution", row(0));
             add(MSAA, Kind::Choice, "MSAA", row(1));
             add(FOG, Kind::Toggle, "Fog", row(2));
+            add(FULLSCREEN, Kind::Toggle, "Fullscreen", row(3));
             break;
         case AUDIO:
             add(VOLUME, Kind::Choice, "Volume", row(0));
@@ -494,10 +499,7 @@ struct Launcher {
     std::string valueText(Id id) const
     {
         switch (id) {
-        case RESOLUTION: {
-            const int height = kHeights[choice[id]];
-            return height == 480 ? "480p (windowed)" : std::to_string(height) + "p";
-        }
+        case RESOLUTION: return std::to_string(kHeights[choice[id]]) + "p";
         case MSAA: return kSamples[choice[id]] == 1 ? "Off" : std::to_string(kSamples[choice[id]]) + "x";
         case VOLUME: return kVolumes[choice[id]] == 0 ? "Mute" : std::to_string(kVolumes[choice[id]]) + "%";
         case IDLE: return kIdleNames[choice[id]];
@@ -508,7 +510,7 @@ struct Launcher {
 
     void change(Id id, int step)
     {
-        const int counts[] = {static_cast<int>(std::size(kHeights)), static_cast<int>(std::size(kSamples)), 2,
+        const int counts[] = {static_cast<int>(std::size(kHeights)), static_cast<int>(std::size(kSamples)), 2, 2,
             static_cast<int>(std::size(kVolumes)), 2, 2, 2, 2, static_cast<int>(std::size(kIdleValues))};
         if (id == ISO) {
             if (!isos.empty()) isoIndex = (isoIndex + static_cast<int>(isos.size()) + step) % static_cast<int>(isos.size());
@@ -829,7 +831,8 @@ struct Launcher {
             text(kContentX, kFirstRow, building() ? "Building..." : ready ? "Ready to play" : "Build the game first",
                  ready && !building() ? kReady : kWarn, 2);
             const std::string display = valueText(RESOLUTION) + " / " +
-                (choice[MSAA] ? valueText(MSAA) + " MSAA" : std::string("No MSAA"));
+                (choice[MSAA] ? valueText(MSAA) + " MSAA" : std::string("No MSAA")) +
+                (choice[FULLSCREEN] ? " / Fullscreen" : "");
             const std::string render = std::string(kRenderer) + " / " + (choice[FOG] ? "Fog on" : "Fog off");
             std::vector<std::string> extras;
             if (choice[UNLOCK]) extras.push_back("Swimsuits");
@@ -865,10 +868,10 @@ struct Launcher {
             break;
         }
         case GRAPHICS:
-            note(kFirstRow + 3 * kRowGap + 6, "Resolution sets the render height; above");
-            note(kFirstRow + 3 * kRowGap + 18, "480p the game fills the screen.");
-            note(kFirstRow + 3 * kRowGap + 38, "SMAA, RTGI, sun shadows and texture packs", {150, 200, 210});
-            note(kFirstRow + 3 * kRowGap + 50, "need Direct3D 11 on Windows.", {150, 200, 210});
+            note(kFirstRow + 4 * kRowGap + 6, "Resolution sets the render height. In game,");
+            note(kFirstRow + 4 * kRowGap + 18, "Alt+Enter switches window / fullscreen.");
+            note(kFirstRow + 4 * kRowGap + 38, "SMAA, RTGI, sun shadows and texture packs", {150, 200, 210});
+            note(kFirstRow + 4 * kRowGap + 50, "need Direct3D 11 on Windows.", {150, 200, 210});
             break;
         case AUDIO:
             note(kFirstRow + 3 * kRowGap + 6, "Shuffle plays Radio Station songs in a");
@@ -876,12 +879,13 @@ struct Launcher {
             note(kFirstRow + 3 * kRowGap + 30, "the music folder play at the Radio Station.");
             break;
         case HELP: {
-            const char *const lines[] = {"While playing", "  F1          Fly the camera (when on)", "",
+            const char *const lines[] = {"While playing", "  F1          Fly the camera (when on)",
+                "  Alt+Enter   Window / fullscreen", "",
                 "In this launcher", "  LB / RB     Switch section", "  D-pad       Move between options",
                 "  Left/Right  Change an option", "  A           Tick or press", "  Start       Play",
                 "  B           Quit", "", "Logs are in the private folder."};
             for (int i = 0; i < static_cast<int>(std::size(lines)); ++i)
-                text(kContentX, kFirstRow + i * 13, lines[i], i == 0 || i == 3 ? kReady : kSoft);
+                text(kContentX, kFirstRow + i * 13, lines[i], i == 0 || i == 4 ? kReady : kSoft);
             break;
         }
         default:
@@ -989,9 +993,12 @@ struct Launcher {
     }
 };
 
-// Direction from every open gamepad's d-pad and left stick.
+// Direction from every open gamepad's d-pad and left stick. A pad counts only
+// once it has been seen at rest: until its first report, SDL can return a
+// stick's stale start value, such as fully up, and the menu would move alone.
 void heldDirection(int &dx, int &dy)
 {
+    static std::set<SDL_JoystickID> rested;
     dx = dy = 0;
     int count = 0;
     SDL_JoystickID *ids = SDL_GetGamepads(&count);
@@ -1000,10 +1007,16 @@ void heldDirection(int &dx, int &dy)
         if (pad == nullptr) continue;
         const int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX);
         const int y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
-        if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -20000) dy = -1;
-        if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 20000) dy = 1;
-        if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -20000) dx = -1;
-        if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > 20000) dx = 1;
+        const bool up = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -20000;
+        const bool down = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 20000;
+        const bool left = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -20000;
+        const bool right = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > 20000;
+        if (!up && !down && !left && !right) rested.insert(ids[i]);
+        if (rested.count(ids[i]) == 0) continue;
+        if (up) dy = -1;
+        if (down) dy = 1;
+        if (left) dx = -1;
+        if (right) dx = 1;
     }
     SDL_free(ids);
     if (dy != 0) dx = 0;  // a diagonal moves a row without also changing a value

@@ -66,6 +66,16 @@ static unsigned long long tick_ms(void)
 }
 #endif
 
+/* Enter is START, but Alt+Enter switches fullscreen (the presenters). Enter
+   stays ignored until it is released, in case Alt is let go first. */
+static bool start_key(void)
+{
+    static bool switching;
+    if (!pressed(KEY(VK_RETURN, SDL_SCANCODE_RETURN))) return switching = false;
+    if (pressed(KEY(VK_LMENU, SDL_SCANCODE_LALT)) || pressed(KEY(VK_RMENU, SDL_SCANCODE_RALT))) switching = true;
+    return !switching;
+}
+
 static bool trace_enabled(void)
 {
     static int enabled = -1;
@@ -256,7 +266,7 @@ bool recomp_input_host_sample(uint32_t port, RecompInputGamepad *gamepad)
     if (pressed(KEY(VK_DOWN, SDL_SCANCODE_DOWN))) gamepad->buttons |= XBOX_DPAD_DOWN;
     if (pressed(KEY(VK_LEFT, SDL_SCANCODE_LEFT))) gamepad->buttons |= XBOX_DPAD_LEFT;
     if (pressed(KEY(VK_RIGHT, SDL_SCANCODE_RIGHT))) gamepad->buttons |= XBOX_DPAD_RIGHT;
-    if (pressed(KEY(VK_RETURN, SDL_SCANCODE_RETURN))) gamepad->buttons |= XBOX_START;
+    if (start_key()) gamepad->buttons |= XBOX_START;
     if (pressed(KEY(VK_BACK, SDL_SCANCODE_BACKSPACE))) gamepad->buttons |= XBOX_BACK;
 
     if (pressed(KEY('A', SDL_SCANCODE_A))) gamepad->analog_buttons[RECOMP_INPUT_ANALOG_X] = 0xffu;

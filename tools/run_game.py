@@ -84,6 +84,8 @@ def launch(root, receipt_path=None):
 
 # What the game does when its title screen is left idle; see docs/title-idle.md.
 TITLE_IDLE = ("default", "no-cutscene", "cpu-exhibition")
+# The launcher's display mode; the SDL GPU presenter opens "borderless" full screen.
+WINDOW_MODES = ("borderless", "windowed")
 # Frames a demo scene cut holds when the launcher's "Shorter demo cuts" is on.
 DEMO_CUT_HOLD_SHORT = "12"
 
@@ -93,6 +95,7 @@ def saved_launcher_settings(root):
     try:
         settings = json.loads(path.read_text(encoding="utf-8"))
         idle = settings.get("title_idle")
+        window_mode = settings.get("windowMode")
         return {"RECOMP_D3D_SCALE": f"{int(settings.get('height', 480)) / 480:.4f}",
                 "RECOMP_D3D_MSAA": str(int(settings.get("msaa", 1))),
                 "RECOMP_D3D_SMAA": "1" if settings.get("smaa") else "0",
@@ -102,6 +105,7 @@ def saved_launcher_settings(root):
                 "RECOMP_MUSIC_SHUFFLE": "1" if settings.get("shuffle") else "0",
                 "RECOMP_UNLOCK_SWIMSUITS": "1" if settings.get("unlock_swimsuits") else "0",
                 "RECOMP_TITLE_IDLE": idle if idle in TITLE_IDLE else "default",
+                **({"RECOMP_D3D_WINDOW_MODE": window_mode} if window_mode in WINDOW_MODES else {}),
                 **({"RECOMP_DEMO_CUT_HOLD": DEMO_CUT_HOLD_SHORT}
                    if settings.get("demo_cut_hold") is True else {}),
                 **({"RECOMP_FREE_CAMERA": "1"}

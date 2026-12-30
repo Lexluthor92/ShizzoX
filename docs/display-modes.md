@@ -31,5 +31,11 @@ palettized textures and reflections keep the game's filtering. Draws that use
 the game's four-tap filter, an alpha mask or a vertex/pixel program keep their
 point-mip clamp sampler, which those effects depend on.
 
+On macOS and Linux the SDL GPU presenter reads only `RECOMP_D3D_WINDOW_MODE`:
+`borderless`, the launcher's **Fullscreen** on its Graphics page, opens full
+screen at the desktop's mode; any other value opens a resizable window. Steam
+Game Mode and the Steam Deck always open full screen. **Alt+Enter** switches
+there too, and the cursor is hidden in full screen.
+
 DLSS is offered separately, with its own motion vectors and jitter; see
 [DLSS](dlss.md).

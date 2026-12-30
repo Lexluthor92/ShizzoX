@@ -491,6 +491,18 @@ void pumpEvents(RecompD3dPresenter *presenter)
         } else if (event.type == SDL_EVENT_TEXT_INPUT) {
             for (const char *c = event.text.text; *c != '\0'; ++c)
                 if (static_cast<unsigned char>(*c) < 0x80u) recomp_input_text_char(static_cast<unsigned char>(*c));
+        } else if (event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN) {
+            SDL_HideCursor();
+        } else if (event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
+            SDL_ShowCursor();
+        } else if (event.type == SDL_EVENT_KEY_DOWN && (event.key.mod & SDL_KMOD_ALT) != 0 &&
+                   (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)) {
+            // Alt+Enter, as in the D3D11 presenter; not an Enter for the text fields.
+            if (!event.key.repeat) {
+                const bool fullscreen = (SDL_GetWindowFlags(presenter->window) & SDL_WINDOW_FULLSCREEN) != 0;
+                if (!SDL_SetWindowFullscreen(presenter->window, !fullscreen))
+                    std::fprintf(stderr, "[presenter] fullscreen switch failed: %s\n", SDL_GetError());
+            }
         } else if (event.type == SDL_EVENT_KEY_DOWN) {
             // Text events carry no control keys; the text fields read them as WM_CHAR gives them.
             if (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER) recomp_input_text_char('\r');
@@ -2362,7 +2374,10 @@ RecompD3dPresenterError recomp_d3d_presenter_create(
         const char *value = std::getenv(name);
         return value != nullptr && std::strcmp(value, "1") == 0;
     };
-    const bool fullscreen = steam_flag("SteamTenfoot") || steam_flag("SteamDeck");
+    // The launcher's Fullscreen choice; the window is borderless at the desktop's mode.
+    const char *window_mode = std::getenv("RECOMP_D3D_WINDOW_MODE");
+    const bool fullscreen = steam_flag("SteamTenfoot") || steam_flag("SteamDeck") ||
+        (window_mode != nullptr && std::strcmp(window_mode, "borderless") == 0);
     SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE;
     if (headless) {
         win_flags |= SDL_WINDOW_HIDDEN;

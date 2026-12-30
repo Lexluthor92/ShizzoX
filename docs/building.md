@@ -204,7 +204,7 @@ starts `run_game.sh`, which applies them. `./build_game.sh /path/to/game.iso`
 still builds without the launcher, and `./run_game.sh` plays with the saved
 choices without opening it.
 
-The launcher offers resolution, MSAA, fog, volume, shuffle, unlocked
+The launcher offers resolution, MSAA, fog, fullscreen, volume, shuffle, unlocked
 swimsuits, shorter demo cuts, the free camera and the title screen idle
 choice. SMAA, VRR pacing, sun shadows, per-pixel lighting, smooth normals,
 RTGI and texture packs belong to Direct3D 11 on Windows, so it leaves them

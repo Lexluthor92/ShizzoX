@@ -419,6 +419,47 @@ static bool testMsaa()
     return passed;
 }
 
+static bool testFullscreenKey()
+{
+    RecompD3dPresenter *presenter = nullptr;
+    if (!expect("create for fullscreen", recomp_d3d_presenter_create(&kTestConfig, &presenter))) {
+        return false;
+    }
+    int count = 0;
+    SDL_Window **windows = SDL_GetWindows(&count);
+    SDL_Window *window = count == 1 ? windows[0] : nullptr;
+    SDL_free(windows);
+
+    struct { SDL_Keymod mod; bool repeat, fullscreen; } steps[] = {
+        {SDL_KMOD_NONE, false, false}, // Enter alone is the game's
+        {SDL_KMOD_LALT, false, true},
+        {SDL_KMOD_LALT, true, true},   // held down
+        {SDL_KMOD_LALT, false, false},
+    };
+    bool passed = window != nullptr;
+    uint32_t swap = 0u;
+    for (const auto &step : steps) {
+        if (!passed) break;
+        SDL_Event event{};
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.key = SDLK_RETURN;
+        event.key.mod = step.mod;
+        event.key.repeat = step.repeat;
+        event.key.down = true;
+        SDL_PushEvent(&event);
+        passed &= expect("fullscreen tick", tick(presenter, ++swap));
+        if (((SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0) != step.fullscreen) {
+            std::fprintf(stderr, "FAIL fullscreen after step %u\n", static_cast<unsigned>(swap));
+            passed = false;
+        }
+    }
+    passed &= expect("destroy after fullscreen", recomp_d3d_presenter_destroy(&presenter));
+    if (passed) {
+        std::puts("PASS testFullscreenKey");
+    }
+    return passed;
+}
+
 int main()
 {
     // Run tests headless so no windows pop up during CI / test runs
@@ -434,7 +475,7 @@ int main()
         return 77;
     }
 
-    if (!testCreateAndTicks() || !testDraw() || !testMsaa() || !testClose()) {
+    if (!testCreateAndTicks() || !testDraw() || !testMsaa() || !testFullscreenKey() || !testClose()) {
         std::fprintf(stderr, "SDL_GPU presenter tests failed!\n");
         return 1;
     }
