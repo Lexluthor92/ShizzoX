@@ -630,9 +630,9 @@ static bool testHeldPicture(const char *msaa)
 static bool testObjectTarget(const char *msaa)
 {
     namespace fs = std::filesystem;
-    const bool smooth = std::strcmp(msaa, "1") != 0;
+    bool smooth = std::strcmp(msaa, "1") != 0;
     const fs::path shots = fs::temp_directory_path() / ("recomp-object-target-" + std::to_string(SDL_GetTicksNS()));
-    setenv("RECOMP_SCREENSHOT_DIR", shots.string().c_str(), 1);
+    setScreenshotDir(shots);
     setenv("RECOMP_D3D_MSAA", msaa, 1);
     RecompD3dPresenter *presenter = nullptr;
     bool passed = expect("create for object target", recomp_d3d_presenter_create(&kTestConfig, &presenter));
@@ -716,7 +716,7 @@ static bool testObjectTarget(const char *msaa)
         std::vector<uint32_t> pixels;
         std::error_code error;
         for (const auto &file : fs::directory_iterator(shots, error)) {
-            SDL_Surface *loaded = SDL_LoadPNG(file.path().string().c_str());
+            SDL_Surface *loaded = SDL_LoadPNG(file.path().u8string().c_str());
             SDL_Surface *image = loaded ? SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_ARGB8888) : nullptr;
             if (image != nullptr && image->w == 320 && image->h == 240) {
                 pixels.resize(size * size);
@@ -795,6 +795,23 @@ static bool testObjectTarget(const char *msaa)
     clear(target, false, 0u);
     object(target, 0xffffff00u, 0.25f, plain);
     check("depth cleared alone", show(target), 0xffffff00u, 0xff406080u);
+
+    // One target with ever new depth buffers runs out of multisample memory: it
+    // must fall back whole, with its picture and its depth test, not lose either.
+    target.color.data = 0x83a00000u;
+    flat = target;
+    flat.custom_depth = false;
+    flat.no_depth = true;
+    clear(flat, true, 0u);
+    quad(flat, 0xff406080u, plain);
+    for (uint32_t i = 0; i < 200u; ++i) {
+        target.depth.data = 0x90000000u + i * 0x00100000u;
+        clear(target, false, 0u);
+    }
+    object(target, 0xffffff00u, 0.25f, plain);
+    object(target, 0xff00ff00u, 0.75f, plain);
+    smooth = false;
+    check("past the memory limit", show(target), 0xffffff00u, 0xff406080u);
 
     unsetenv("RECOMP_SCREENSHOT_DIR");
     passed &= expect("destroy after object target", recomp_d3d_presenter_destroy(&presenter));
