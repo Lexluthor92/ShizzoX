@@ -21,6 +21,29 @@
 #define unsetenv(name) _putenv_s(name, "")
 #endif
 
+// screenshot.c reads the folder as wide characters on Windows.
+static void setScreenshotDir(const std::filesystem::path &folder)
+{
+#ifdef _WIN32
+    _wputenv_s(L"RECOMP_SCREENSHOT_DIR", folder.c_str());
+#else
+    setenv("RECOMP_SCREENSHOT_DIR", folder.c_str(), 1);
+#endif
+}
+
+// The presenter falls back to fewer samples on a device without 4x.
+static bool deviceHasMsaa4()
+{
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return false;
+    SDL_GPUDevice *device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL, false, nullptr);
+    const bool supported = device != nullptr &&
+        SDL_GPUTextureSupportsSampleCount(device, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM, SDL_GPU_SAMPLECOUNT_4) &&
+        SDL_GPUTextureSupportsSampleCount(device, SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, SDL_GPU_SAMPLECOUNT_4);
+    SDL_DestroyGPUDevice(device);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    return supported;
+}
+
 static const RecompD3dPresenterConfig kTestConfig = {
     320u, 240u,
     RECOMP_D3D_PRESENTER_COLOR_FORMAT_BGRA8_UNORM,
@@ -429,9 +452,9 @@ static bool testMsaa()
 static bool testObjectTarget(const char *msaa)
 {
     namespace fs = std::filesystem;
-    const bool smooth = std::strcmp(msaa, "1") != 0;
+    bool smooth = std::strcmp(msaa, "1") != 0;
     const fs::path shots = fs::temp_directory_path() / ("recomp-object-target-" + std::to_string(SDL_GetTicksNS()));
-    setenv("RECOMP_SCREENSHOT_DIR", shots.string().c_str(), 1);
+    setScreenshotDir(shots);
     setenv("RECOMP_D3D_MSAA", msaa, 1);
     RecompD3dPresenter *presenter = nullptr;
     bool passed = expect("create for object target", recomp_d3d_presenter_create(&kTestConfig, &presenter));
@@ -515,7 +538,7 @@ static bool testObjectTarget(const char *msaa)
         std::vector<uint32_t> pixels;
         std::error_code error;
         for (const auto &file : fs::directory_iterator(shots, error)) {
-            SDL_Surface *loaded = SDL_LoadPNG(file.path().string().c_str());
+            SDL_Surface *loaded = SDL_LoadPNG(file.path().u8string().c_str());
             SDL_Surface *image = loaded ? SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_ARGB8888) : nullptr;
             if (image != nullptr && image->w == 320 && image->h == 240) {
                 pixels.resize(size * size);
@@ -595,6 +618,23 @@ static bool testObjectTarget(const char *msaa)
     object(target, 0xffffff00u, 0.25f, plain);
     check("depth cleared alone", show(target), 0xffffff00u, 0xff406080u);
 
+    // One target with ever new depth buffers runs out of multisample memory: it
+    // must fall back whole, with its picture and its depth test, not lose either.
+    target.color.data = 0x83a00000u;
+    flat = target;
+    flat.custom_depth = false;
+    flat.no_depth = true;
+    clear(flat, true, 0u);
+    quad(flat, 0xff406080u, plain);
+    for (uint32_t i = 0; i < 200u; ++i) {
+        target.depth.data = 0x90000000u + i * 0x00100000u;
+        clear(target, false, 0u);
+    }
+    object(target, 0xffffff00u, 0.25f, plain);
+    object(target, 0xff00ff00u, 0.75f, plain);
+    smooth = false;
+    check("past the memory limit", show(target), 0xffffff00u, 0xff406080u);
+
     unsetenv("RECOMP_SCREENSHOT_DIR");
     passed &= expect("destroy after object target", recomp_d3d_presenter_destroy(&presenter));
     if (passed) std::puts("PASS testObjectTarget");
@@ -616,8 +656,11 @@ int main()
         return 77;
     }
 
+    const bool msaa4 = deviceHasMsaa4();
+    if (!msaa4) std::puts("SKIP the 4x MSAA cases: the device has no 4x color and depth targets");
+
     if (!testCreateAndTicks() || !testDraw() || !testMsaa() ||
-        !testObjectTarget("1") || !testObjectTarget("4") || !testClose()) {
+        !testObjectTarget("1") || (msaa4 && !testObjectTarget("4")) || !testClose()) {
         std::fprintf(stderr, "SDL_GPU presenter tests failed!\n");
         return 1;
     }
