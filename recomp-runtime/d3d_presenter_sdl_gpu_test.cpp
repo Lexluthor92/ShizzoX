@@ -21,6 +21,29 @@
 #define unsetenv(name) _putenv_s(name, "")
 #endif
 
+// screenshot.c reads the folder as wide characters on Windows.
+static void setScreenshotDir(const std::filesystem::path &folder)
+{
+#ifdef _WIN32
+    _wputenv_s(L"RECOMP_SCREENSHOT_DIR", folder.c_str());
+#else
+    setenv("RECOMP_SCREENSHOT_DIR", folder.c_str(), 1);
+#endif
+}
+
+// The presenter falls back to fewer samples on a device without 4x.
+static bool deviceHasMsaa4()
+{
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) return false;
+    SDL_GPUDevice *device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL, false, nullptr);
+    const bool supported = device != nullptr &&
+        SDL_GPUTextureSupportsSampleCount(device, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM, SDL_GPU_SAMPLECOUNT_4) &&
+        SDL_GPUTextureSupportsSampleCount(device, SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT, SDL_GPU_SAMPLECOUNT_4);
+    SDL_DestroyGPUDevice(device);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    return supported;
+}
+
 static const RecompD3dPresenterConfig kTestConfig = {
     320u, 240u,
     RECOMP_D3D_PRESENTER_COLOR_FORMAT_BGRA8_UNORM,
@@ -471,7 +494,7 @@ static bool testHeldPicture(const char *msaa)
 {
     namespace fs = std::filesystem;
     const fs::path shots = fs::temp_directory_path() / ("recomp-held-picture-" + std::to_string(SDL_GetTicksNS()));
-    setenv("RECOMP_SCREENSHOT_DIR", shots.string().c_str(), 1);
+    setScreenshotDir(shots);
     setenv("RECOMP_D3D_SCALE", "4", 1);
     setenv("RECOMP_D3D_MSAA", msaa, 1);
     RecompD3dPresenter *presenter = nullptr;
@@ -525,7 +548,7 @@ static bool testHeldPicture(const char *msaa)
         std::vector<uint32_t> pixels;
         std::error_code error;
         for (const auto &file : fs::directory_iterator(shots, error)) {
-            SDL_Surface *loaded = SDL_LoadPNG(file.path().string().c_str());
+            SDL_Surface *loaded = SDL_LoadPNG(file.path().u8string().c_str());
             SDL_Surface *image = loaded ? SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_ARGB8888) : nullptr;
             if (image != nullptr && image->w == static_cast<int>(width) && image->h == static_cast<int>(height)) {
                 pixels.resize(width * height);
@@ -794,8 +817,12 @@ int main()
         return 77;
     }
 
-    if (!testCreateAndTicks() || !testDraw() || !testMsaa() || !testHeldPicture("1") || !testHeldPicture("4") ||
-        !testObjectTarget("1") || !testObjectTarget("4") ||
+    const bool msaa4 = deviceHasMsaa4();
+    if (!msaa4) std::puts("SKIP the 4x MSAA cases: the device has no 4x color and depth targets");
+
+    if (!testCreateAndTicks() || !testDraw() || !testMsaa() ||
+        !testHeldPicture("1") || (msaa4 && !testHeldPicture("4")) ||
+        !testObjectTarget("1") || (msaa4 && !testObjectTarget("4")) ||
         !testFullscreenKey() || !testClose()) {
         std::fprintf(stderr, "SDL_GPU presenter tests failed!\n");
         return 1;
