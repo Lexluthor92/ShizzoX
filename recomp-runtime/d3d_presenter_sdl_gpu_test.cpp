@@ -462,6 +462,8 @@ static bool testFullscreenKey()
         {SDL_KMOD_LALT, false, true},
         {SDL_KMOD_LALT, true, true},   // held down
         {SDL_KMOD_LALT, false, false},
+        {SDL_KMOD_MODE, false, true},  // AltGr
+        {SDL_KMOD_MODE, false, false},
     };
     bool passed = window != nullptr;
     uint32_t swap = 0u;

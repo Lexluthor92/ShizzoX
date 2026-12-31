@@ -505,11 +505,14 @@ void pumpEvents(RecompD3dPresenter *presenter)
             SDL_HideCursor();
         } else if (event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
             SDL_ShowCursor();
-        } else if (event.type == SDL_EVENT_KEY_DOWN && (event.key.mod & SDL_KMOD_ALT) != 0 &&
+        } else if (event.type == SDL_EVENT_KEY_DOWN && (event.key.mod & (SDL_KMOD_ALT | SDL_KMOD_MODE)) != 0 &&
                    (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)) {
             // Alt+Enter, as in the D3D11 presenter; not an Enter for the text fields.
+            // On layouts such as French the right Alt is AltGr, which SDL reports as MODE.
             if (!event.key.repeat) {
                 const bool fullscreen = (SDL_GetWindowFlags(presenter->window) & SDL_WINDOW_FULLSCREEN) != 0;
+                std::fprintf(stderr, "[presenter] Alt+Enter: %s (%s)\n",
+                    fullscreen ? "window" : "fullscreen", SDL_GetCurrentVideoDriver());
                 if (!SDL_SetWindowFullscreen(presenter->window, !fullscreen))
                     std::fprintf(stderr, "[presenter] fullscreen switch failed: %s\n", SDL_GetError());
             }
