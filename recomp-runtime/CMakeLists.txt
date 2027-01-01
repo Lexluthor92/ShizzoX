@@ -1044,6 +1044,7 @@ add_executable(recomp_d3d_presenter_sdl_gpu_test
     d3d_presenter_sdl_gpu_test.cpp
     d3d_vertex_program.cpp
     d3d_draw_model.c
+    d3d_render_state_model.c
     d3d_texture_model.c)
 recomp_use_sdl3(recomp_d3d_presenter_sdl_gpu_test)
 recomp_use_overlay(recomp_d3d_presenter_sdl_gpu_test SDL_GPU)

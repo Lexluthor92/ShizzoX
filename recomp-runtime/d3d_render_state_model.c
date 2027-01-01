@@ -397,6 +397,15 @@ bool recomp_d3d_blend_factor_from_nv(
     }
 }
 
+/* CONSTANT_ALPHA is CONSTANT_COLOR with the constant's alpha in every channel,
+   which is how the hosts take it. */
+static uint32_t constant_color_factor(uint32_t value, bool *constant_alpha)
+{
+    if (value != 0x8003u && value != 0x8004u) return value;
+    *constant_alpha = true;
+    return value - 2u;
+}
+
 bool recomp_d3d_blend_op_from_nv(uint32_t value, RecompD3dBlendOp *op)
 {
     if (op == NULL) {
@@ -429,6 +438,7 @@ void recomp_d3d_blend_state(
     RecompD3dBlendState *state)
 {
     uint32_t value;
+    bool constant_alpha = false;
 
     if (state == NULL) {
         return;
@@ -457,14 +467,19 @@ void recomp_d3d_blend_state(
             ((value & 0x01000000u) != 0u ? 8u : 0u));
     }
     if (simple_or_absent(model, D3D_METHOD_BLEND_SRC, &value)) {
-        recomp_d3d_blend_factor_from_nv(value, &state->src_factor);
+        recomp_d3d_blend_factor_from_nv(
+            constant_color_factor(value, &constant_alpha), &state->src_factor);
     }
     if (simple_or_absent(model, D3D_METHOD_BLEND_DST, &value)) {
-        recomp_d3d_blend_factor_from_nv(value, &state->dst_factor);
+        recomp_d3d_blend_factor_from_nv(
+            constant_color_factor(value, &constant_alpha), &state->dst_factor);
     }
     if (simple_or_absent(model, D3D_METHOD_BLEND_COLOR, &value)) {
         state->constant_color = value;
     }
+    /* ponytail: a constant color beside a constant alpha would need two
+       constants; no game path seen mixes them. */
+    if (constant_alpha) state->constant_color = (state->constant_color >> 24u) * 0x01010101u;
     if (simple_or_absent(model, D3D_METHOD_BLEND_EQUATION, &value)) {
         recomp_d3d_blend_op_from_nv(value, &state->op);
     }

@@ -354,6 +354,14 @@ static int blend_state_test(void)
     passed &= expect_u32("constant blend source", state.src_factor, RECOMP_D3D_BLEND_CONSTANT_COLOR);
     passed &= expect_u32("inverse constant destination", state.dst_factor, RECOMP_D3D_BLEND_INV_CONSTANT_COLOR);
     passed &= expect_u32("ARGB blend constant", state.constant_color, 0x40802010u);
+    /* The held picture of a scene change fades out by the constant's alpha. */
+    recomp_d3d_set_simple_render_state(&model, 0x00040344u, 0x8003u);
+    recomp_d3d_set_simple_render_state(&model, 0x00040348u, 0x8004u);
+    recomp_d3d_set_simple_render_state(&model, 0x0004034cu, 0x40ffffffu);
+    recomp_d3d_blend_state(&model, &state);
+    passed &= expect_u32("constant alpha source", state.src_factor, RECOMP_D3D_BLEND_CONSTANT_COLOR);
+    passed &= expect_u32("inverse constant alpha destination", state.dst_factor, RECOMP_D3D_BLEND_INV_CONSTANT_COLOR);
+    passed &= expect_u32("constant alpha in every channel", state.constant_color, 0x40404040u);
 
     {
         static const struct {
