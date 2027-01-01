@@ -52,6 +52,25 @@ def program_manifest(generated):
     return hashlib.sha256(manifest.encode("utf-8")).hexdigest(), ebp
 
 
+def sign_extend_bp(generated):
+    """Sign-extend `movsx r32, bp`, which the pinned lifter copies as unsigned.
+
+    Its movsx rule lists every 16-bit register but BP and SP, so -15 read from BP
+    becomes 65521. No other instruction assigns a bare LO16(ebp) to a 32-bit register.
+    Drop this once the recipe pins a lifter that emits SX16 itself.
+    """
+    pattern = re.compile(rb"\b(e(?:[abcd]x|[sd]i|bp)) = (LO16\(e[bs]p\));")
+    total = 0
+    for path in sorted(generated.glob("recomp_[0-9][0-9][0-9][0-9].c")):
+        data, count = pattern.subn(rb"\1 = SX16(\2);", path.read_bytes())
+        if count:
+            path.write_bytes(data)
+        total += count
+    if not total:
+        raise ValueError("No unsigned BP copies in the generated program; the lifter may have changed")
+    return total
+
+
 def verify_files(root, expected):
     for name, digest in expected.items():
         path = root / name
@@ -247,6 +266,11 @@ def build(args, verify_parity=True, lifter_revision=None):
                 raise ValueError("Generated program differs from the proven local recipe")
             receipt["generation_parity"] = "exact-local-match"
             print("Generated game code matches the original local build byte-for-byte.", flush=True)
+            # After the check: the recipe authenticates the lifter's own output.
+            receipt["sign_extended_bp"] = sign_extend_bp(generated)
+            manifest, ebp = program_manifest(generated)
+            receipt.update(program_manifest_sha256=manifest, ebp_overrides=ebp)
+            print(f"Corrected {receipt['sign_extended_bp']} sign extensions of BP.", flush=True)
         if args.generate_only:
             receipt["status"] = "generated-unverified"
             return work
