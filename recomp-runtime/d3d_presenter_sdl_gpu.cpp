@@ -371,6 +371,9 @@ struct RecompD3dPresenter {
     RecompD3dPresenterConfig config{};
     RecompOverlayQuad overlay_screen[RECOMP_OVERLAY_MAX_QUADS]{}; // the presenter's copy of the menu's screen
     Uint64 text_asked_ms = 0; // when a text field last read typed keys
+    int windowed_w = 0, windowed_h = 0; // the size it opens with as a window
+    bool never_windowed = false; // created fullscreen and not left yet
+    Uint64 left_fullscreen_ms = 0, size_asked_ms = 0; // when fullscreen ended; when its size was last asked for
     std::thread::id owner_thread;
     SDL_Window *window = nullptr;
     SDL_GPUDevice *device = nullptr;
@@ -479,6 +482,40 @@ bool preferMailbox(bool immediate)
 #endif
 }
 
+// The D3D11 presenter's smallest window.
+constexpr int kMinWindowWidth = 320, kMinWindowHeight = 240;
+
+// A window created fullscreen has no earlier size for the window manager to
+// give back, and some leave it a pixel wide. Ask for ours once, then again
+// while the window stays at its smallest.
+void restoreWindowSize(RecompD3dPresenter *presenter)
+{
+    if (presenter->left_fullscreen_ms == 0) return;
+    const SDL_WindowFlags flags = SDL_GetWindowFlags(presenter->window);
+    if ((flags & SDL_WINDOW_FULLSCREEN) != 0) {
+        presenter->left_fullscreen_ms = 0;
+        return;
+    }
+    const Uint64 now = SDL_GetTicks();
+    int w = 0, h = 0;
+    SDL_GetWindowSize(presenter->window, &w, &h);
+    if (now - presenter->left_fullscreen_ms > 2000u) {
+        std::fprintf(stderr, "[presenter] window after fullscreen: %dx%d\n", w, h);
+        presenter->left_fullscreen_ms = 0;
+        return;
+    }
+    const bool tiny = w <= kMinWindowWidth || h <= kMinWindowHeight;
+    if (!presenter->never_windowed && (!tiny || now - presenter->size_asked_ms < 250u)) return;
+    presenter->never_windowed = false;
+    presenter->size_asked_ms = now;
+    SDL_SetWindowSize(presenter->window, presenter->windowed_w, presenter->windowed_h);
+    if (tiny) {
+        std::fprintf(stderr, "[presenter] window left at %dx%d; asking for %dx%d\n",
+            w, h, presenter->windowed_w, presenter->windowed_h);
+        SDL_SetWindowPosition(presenter->window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
+}
+
 void pumpEvents(RecompD3dPresenter *presenter)
 {
     // Text input, which can raise an IME or a screen keyboard, stays on only while a text field reads it.
@@ -505,6 +542,7 @@ void pumpEvents(RecompD3dPresenter *presenter)
             SDL_HideCursor();
         } else if (event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
             SDL_ShowCursor();
+            presenter->left_fullscreen_ms = SDL_GetTicks();
         } else if (event.type == SDL_EVENT_KEY_DOWN && (event.key.mod & (SDL_KMOD_ALT | SDL_KMOD_MODE)) != 0 &&
                    (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)) {
             // Alt+Enter, as in the D3D11 presenter; not an Enter for the text fields.
@@ -524,6 +562,7 @@ void pumpEvents(RecompD3dPresenter *presenter)
             else if (event.key.key == SDLK_TAB) recomp_input_text_char('\t');
         }
     }
+    restoreWindowSize(presenter);
 }
 
 void reportPerformance(RecompD3dPresenter *presenter)
@@ -2533,6 +2572,8 @@ RecompD3dPresenterError recomp_d3d_presenter_create(
         return RECOMP_D3D_PRESENTER_HOST_FAILURE;
     }
 
+    SDL_SetWindowMinimumSize(window, kMinWindowWidth, kMinWindowHeight);
+
     SDL_GPUPresentMode present_mode = SDL_GPU_PRESENTMODE_VSYNC;
     if (preferMailbox(immediate_present_setting) &&
         SDL_WindowSupportsGPUPresentMode(device, window, SDL_GPU_PRESENTMODE_MAILBOX)) {
@@ -2755,6 +2796,9 @@ RecompD3dPresenterError recomp_d3d_presenter_create(
     const char *performance = std::getenv("RECOMP_PERF_COUNTER");
     p->performance_counter = performance != nullptr && std::strcmp(performance, "1") == 0;
     p->window = window;
+    p->windowed_w = static_cast<int>(win_w);
+    p->windowed_h = static_cast<int>(win_h);
+    p->never_windowed = (win_flags & SDL_WINDOW_FULLSCREEN) != 0;
     p->device = device;
     p->backbuffer_color = backbuffer_color;
     p->backbuffer_depth = backbuffer_depth;

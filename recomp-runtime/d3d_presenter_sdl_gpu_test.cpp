@@ -489,6 +489,42 @@ static bool testFullscreenKey()
     return passed;
 }
 
+// A window manager can leave a window a pixel wide when fullscreen ends.
+static bool testWindowSizeAfterFullscreen()
+{
+    RecompD3dPresenter *presenter = nullptr;
+    if (!expect("create for window size", recomp_d3d_presenter_create(&kTestConfig, &presenter))) {
+        return false;
+    }
+    int count = 0;
+    SDL_Window **windows = SDL_GetWindows(&count);
+    SDL_Window *window = count == 1 ? windows[0] : nullptr;
+    SDL_free(windows);
+
+    bool passed = window != nullptr;
+    int w = 0, h = 0;
+    if (passed) {
+        SDL_SetWindowSize(window, 1, 20);
+        SDL_Event event{};
+        event.type = SDL_EVENT_WINDOW_LEAVE_FULLSCREEN;
+        event.window.windowID = SDL_GetWindowID(window);
+        SDL_PushEvent(&event);
+    }
+    for (uint32_t swap = 1u; passed && swap <= 100u; ++swap) {
+        passed &= expect("window size tick", tick(presenter, swap));
+        SDL_GetWindowSize(window, &w, &h);
+        if (w == static_cast<int>(kTestConfig.width) && h == static_cast<int>(kTestConfig.height)) break;
+        SDL_Delay(10);
+    }
+    if (w != static_cast<int>(kTestConfig.width) || h != static_cast<int>(kTestConfig.height)) {
+        std::fprintf(stderr, "FAIL window size after fullscreen: %dx%d\n", w, h);
+        passed = false;
+    }
+    passed &= expect("destroy after window size", recomp_d3d_presenter_destroy(&presenter));
+    if (passed) std::puts("PASS testWindowSizeAfterFullscreen");
+    return passed;
+}
+
 // A scene change clears a 512x512 target, copies the frame into it and shows it
 // while the next scene loads. Above 480p the picture must keep its detail; a
 // smaller copy, the depth-of-field source, must still lose it.
@@ -842,7 +878,7 @@ int main()
     if (!testCreateAndTicks() || !testDraw() || !testMsaa() ||
         !testHeldPicture("1") || (msaa4 && !testHeldPicture("4")) ||
         !testObjectTarget("1") || (msaa4 && !testObjectTarget("4")) ||
-        !testFullscreenKey() || !testClose()) {
+        !testFullscreenKey() || !testWindowSizeAfterFullscreen() || !testClose()) {
         std::fprintf(stderr, "SDL_GPU presenter tests failed!\n");
         return 1;
     }
