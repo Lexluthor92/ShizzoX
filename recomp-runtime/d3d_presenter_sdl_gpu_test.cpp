@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "d3d_presenter.h"
 #include "d3d_draw_model.h"
+#include "d3d_render_state_model.h"
 #include "screenshot.h"
 
 #include <SDL3/SDL.h>
@@ -653,6 +654,44 @@ static bool testHeldPicture(const char *msaa)
         std::printf("held picture %s, MSAA %s: mean difference %.2f of 255\n", test.name, msaa, mean);
         if ((mean < 2.0) != test.sharp) {
             std::fprintf(stderr, "FAIL held picture %s\n", test.name);
+            passed = false;
+        }
+    }
+    // Then it fades out over the next scene, by the constant alpha of these NV2A factors.
+    RecompD3dRenderStateModel states;
+    recomp_d3d_render_state_reset(&states);
+    recomp_d3d_set_simple_render_state(&states, 0x00040304u, 1u);
+    recomp_d3d_set_simple_render_state(&states, 0x00040344u, 0x8003u);
+    recomp_d3d_set_simple_render_state(&states, 0x00040348u, 0x8004u);
+    recomp_d3d_set_simple_render_state(&states, 0x00040350u, 0x8006u);
+    std::vector<uint32_t> held(width * height, 0xffc02040u);
+    for (const uint32_t alpha : {255u, 191u, 128u, 64u, 0u}) {
+        auto scene = clearCommand();
+        scene.data.clear.color = 0xff2080e0u;
+        passed &= expect("next scene", recomp_d3d_presenter_submit(presenter, &scene));
+        recomp_d3d_set_simple_render_state(&states, 0x0004034cu, alpha << 24u | 0xffffffu);
+        quad({}, 320.0f, 240.0f, static_cast<float>(width), static_cast<float>(height), [&](auto &draw) {
+            recomp_d3d_blend_state(&states, &draw.blend);
+            draw.texture.data = 0x82800000u;
+            draw.texture.format_byte = 0x12u;
+            draw.texture.linear = true;
+            draw.texture.width = width;
+            draw.texture.height = height;
+            draw.texture.pitch = width * 4u;
+            draw.texture_bytes = held.data();
+            draw.texture_byte_count = width * height * 4u;
+        });
+        const auto pixels = present();
+        const uint32_t pixel = pixels.empty() ? 0u : pixels[height / 2u * width + width / 2u];
+        bool mixed = !pixels.empty();
+        for (const unsigned shift : {0u, 8u, 16u}) {
+            const uint32_t from = 0xffc02040u >> shift & 255u, to = 0xff2080e0u >> shift & 255u;
+            const int want = static_cast<int>((from * alpha + to * (255u - alpha)) / 255u);
+            mixed &= std::abs(static_cast<int>(pixel >> shift & 255u) - want) <= 2;
+        }
+        std::printf("held picture fade, alpha %u: %06x\n", alpha, pixel & 0xffffffu);
+        if (!mixed) {
+            std::fprintf(stderr, "FAIL held picture fade, alpha %u\n", alpha);
             passed = false;
         }
     }
