@@ -111,7 +111,7 @@ static void checkPages()
         check(ascii, "the font has every character");
         check(markup, "@ only names a button");
         check(shown() && backdrop && panel && buttons == 0u, "a page is drawn on the backdrop, with its help");
-        check(texts[0] == page.chapter && texts[2] == page.title, "the page is titled");
+        check(texts.size() >= 3u && texts[0] == page.chapter && texts[2] == page.title, "the page is titled");
         check(lowest <= TextBottom, "the text ends above the panel");
         check(right <= TitleRight, "the text ends at the margin");
     }
@@ -175,6 +175,29 @@ int main()
     b = press(0u, RECOMP_INPUT_ANALOG_B);
     recomp_guide_menu_filter(0u, &b);
     check(!idle(b), "the next press does");
+
+    none = RecompInputGamepad{};
+    recomp_guide_menu_filter(0u, &none);
+    recomp_guide_menu_open();
+    RecompInputGamepad down = press(Down);
+    recomp_guide_menu_filter(1u, &down);
+    recomp_guide_menu_frame(true);
+    check(guide.chapter == 1u, "a second pad moves too");
+    recomp_guide_menu_filter(1u, nullptr);
+    for (unsigned i = 0u; i < 40u; ++i) recomp_guide_menu_frame(true);
+    check(guide.chapter == 1u, "a pad unplugged with a direction held moves no further");
+    down = press(Down);
+    recomp_guide_menu_filter(1u, &down);
+    tap(press(0u, RECOMP_INPUT_ANALOG_B));
+    recomp_guide_menu_filter(1u, nullptr);
+    b = press(0u, RECOMP_INPUT_ANALOG_B);
+    recomp_guide_menu_filter(0u, &b);
+    recomp_guide_menu_filter(0u, &none);
+    b = press(0u, RECOMP_INPUT_ANALOG_B);
+    recomp_guide_menu_filter(0u, &b);
+    check(!guide.open && !idle(b), "nor keeps the input from the game once the guide is closed");
+    none = RecompInputGamepad{};
+    recomp_guide_menu_filter(0u, &none);
 
     recomp_guide_menu_open();
     recomp_guide_menu_frame(true);

@@ -270,8 +270,12 @@ bool recomp_guide_menu_paint(void)
 
 void recomp_guide_menu_filter(std::uint32_t port, RecompInputGamepad *pad)
 {
-    if (!guide.installed || pad == nullptr || port >= RECOMP_INPUT_PORT_COUNT) return;
+    if (!guide.installed || port >= RECOMP_INPUT_PORT_COUNT) return;
     std::lock_guard<std::mutex> guard(guide.lock);
+    if (pad == nullptr) {
+        guide.held[port] = 0u;
+        return;
+    }
     const std::uint16_t keys = keysOf(*pad);
     const std::uint16_t edges = keys & ~guide.held[port];
     guide.held[port] = keys;

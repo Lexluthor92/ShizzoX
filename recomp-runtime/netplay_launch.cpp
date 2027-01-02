@@ -85,10 +85,8 @@ bool sessionSample(std::uint32_t port, RecompInputGamepad *gamepad)
 bool menuSample(std::uint32_t port, RecompInputGamepad *gamepad)
 {
     const bool present = recomp_free_camera_sample(port, gamepad);
-    if (present) {
-        recomp_guide_menu_filter(port, gamepad);
-        recomp_netplay_menu_filter(port, gamepad);
-    }
+    recomp_guide_menu_filter(port, present ? gamepad : nullptr);
+    if (present) recomp_netplay_menu_filter(port, gamepad);
     return present;
 }
 

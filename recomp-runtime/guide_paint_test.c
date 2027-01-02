@@ -102,11 +102,12 @@ int main(void)
     recomp_guide_paint_text(56.0f, 45.5f, RECOMP_GUIDE_RIGHT, 1.0f, RECOMP_GUIDE_GREEN, "@A Read");
     check(count == 1u && calls[0].address == TEXT && calls[0].arguments[0] == TEST_BLOCK &&
         calls[0].arguments[1] == 56u * 16u && calls[0].arguments[2] == 45u * 16u + 8u, "text is placed in sixteenths");
-    check(*recomp_memory_u32(TEST_BLOCK + 0xCu) == RECOMP_GUIDE_GREEN &&
+    check(*recomp_memory(TEST_BLOCK + 0xBu, 1u) == 0xFFu &&
+        *recomp_memory_u32(TEST_BLOCK + 0xCu) == RECOMP_GUIDE_GREEN &&
         (*recomp_memory_u32(TEST_BLOCK + 0x10u) & 0xFFu) == 6u &&
         *recomp_memory(TEST_BLOCK + 0x14u, 1u) == TEXT_SIZE &&
         strcmp((const char *)recomp_memory(*recomp_memory_u32(TEST_BLOCK + 4u), 8u), "@A Read") == 0,
-        "its descriptor has the color, alignment, size and text");
+        "its descriptor has the opacity, color, alignment, size and text");
     check(recomp_guide_text_width(1.0f, "Read") == 42.0f && calls[1].edi == TEST_BLOCK, "a width comes back");
 
     count = 0u;
