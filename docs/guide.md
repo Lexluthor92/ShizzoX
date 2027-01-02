@@ -75,7 +75,9 @@ on synthetic guest memory.
 
 In a Linux run with Mesa's software Vulkan driver, every page fitted, the
 guide stayed open for almost three minutes without input, closing it brought the
-menu back, and it drew at 720 x 480 and at 1920 x 1080. With MODEL VIEWER
-the list has five rows and its first button covers part of the logo's name.
+menu back, and it drew at 720 x 480 and at 1920 x 1080. An AArch64 Linux
+run showed the same pages. The main menu's four rows now leave the logo
+clear; with MODEL VIEWER there are five, and the first button's edge still
+touches the logo's name.
 
 Not yet checked: this look on a player's machine, and Windows and macOS.

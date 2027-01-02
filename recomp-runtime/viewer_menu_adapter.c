@@ -76,8 +76,9 @@
    input until the guide is closed.
 
    QUIT: the last item, always shown. The game's update ignores it, and the
-   runner then exits the way closing the window does. Each row past the third
-   starts the list a row higher, so it stays on screen. */
+   runner then exits the way closing the window does. The list starts where the
+   game starts it, below the logo, or as much higher as its last row needs to
+   stay on screen. */
 enum {
     MAIN_MENU_SETUP = 0x000F3B30u,
     MAIN_MENU_UPDATE = 0x000F3E40u,
@@ -103,6 +104,7 @@ enum {
     LIST_X = 0x168u,
     LIST_Y = 0x140u,
     LIST_ROW = 0x28u,
+    LIST_LAST_Y = 0x1B8u, /* the last row's lowest y, on the 480-line screen */
     LIST_FRAME = 0x005C5800u,
     LIST_STYLE = 0x005C5812u,
     LIST_CURSOR = 0x005C581Au,
@@ -358,7 +360,8 @@ static void add_items(void)
     texts[quit_item()] = guest_text(&quit_label, QUIT_LABEL, sizeof QUIT_LABEL);
     if (texts[quit_item()] == 0u) return;
     uint32_t rows = quit_item() + 1u;
-    uint32_t y = rows > 3u ? LIST_Y - (rows - 3u) * LIST_ROW : LIST_Y;
+    uint32_t y = LIST_LAST_Y - (rows - 1u) * LIST_ROW;
+    if (y > LIST_Y) y = LIST_Y;
 
     if (!call_guest(LIST_CREATE, LIST_X, rows, 0u, rows, y, 1u)) return;
     uint32_t frame = *recomp_memory_u32(LIST_FRAME);

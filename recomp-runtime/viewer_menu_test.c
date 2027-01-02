@@ -113,7 +113,7 @@ static void run(bool viewer_on, bool guide_on)
     main_menu_setup();
     const uint32_t rows = 3u + viewer_on + guide_on;
     check(list_rows == rows && *recomp_memory_u32(ITEM_COUNT) == rows, "the list has its rows");
-    check(list_y + rows * LIST_ROW <= 440u, "the last row stays where the third one was");
+    check(list_y == (rows > 4u ? 280u : 320u), "the list starts below the logo while its last row fits");
     check(row_is(0u, "VACATION") && row_is(1u, "MATCH"), "the game's own items come first");
     check(!viewer_on || row_is(2u, "MODEL VIEWER"), "MODEL VIEWER is third");
     check(!guide_on || row_is(rows - 2u, "GUIDE"), "GUIDE is above QUIT");
