@@ -8,6 +8,7 @@
 #include "auto_player.h"
 #include "free_camera_adapter.h"
 #include "viewer_menu_adapter.h"
+#include "guide_paint.h"
 #include "controller_settings.h"
 #include "kernel_abi.h"
 #include <string.h>
@@ -464,6 +465,10 @@ RecompFunction recomp_lookup_manual(uint32_t guest_address)
 
     if (function == NULL) {
         function = recomp_viewer_menu_lookup_manual(guest_address);
+    }
+    /* The main menu's list, while the guide is open. docs/guide.md. */
+    if (function == NULL) {
+        function = recomp_guide_paint_lookup_manual(guest_address);
     }
 
     if (function == NULL) {

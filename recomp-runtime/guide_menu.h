@@ -18,9 +18,13 @@ extern "C" {
 void recomp_guide_menu_install(void);
 bool recomp_guide_menu_installed(void);
 void recomp_guide_menu_open(void);
-/* Once a frame, on the game's thread: turns the pages and publishes the
-   screen. The guide closes if the game leaves its main menu. */
+bool recomp_guide_menu_is_open(void);
+/* Once a frame, on the game's thread: turns the pages. The guide closes if
+   the game leaves its main menu. */
 void recomp_guide_menu_frame(bool main_menu);
+/* Draws the guide with the game's menu parts (guide_paint.h); false while it
+   is closed. */
+bool recomp_guide_menu_paint(void);
 /* Sees each sampled pad; while the guide is open the game gets an idle pad. */
 void recomp_guide_menu_filter(uint32_t port, RecompInputGamepad *pad);
 

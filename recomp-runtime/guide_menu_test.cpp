@@ -5,16 +5,43 @@
 
 #include <vector>
 
-// Above the footer's rule.
-constexpr float TextBottom = 418.0f;
-
 static int failures;
-static std::uint32_t masks;
+static bool backdrop, panel;
+static unsigned buttons, chosen;
+static std::vector<std::string> texts;
+static float right, lowest;
 
-extern "C" void recomp_d3d_draw_set_screen_mask(const float rects[][4], std::uint32_t count)
+// About the width of the game's font, whose measures are not public.
+extern "C" float recomp_guide_text_width(float scale, const char *text)
 {
-    (void)rects;
-    masks = count;
+    return 13.0f * scale * static_cast<float>(std::strlen(text));
+}
+
+extern "C" void recomp_guide_paint_backdrop(void) { backdrop = true; }
+
+extern "C" void recomp_guide_paint_text(float x, float y, RecompGuideAlign align, float scale, std::uint32_t argb,
+    const char *text)
+{
+    (void)argb;
+    texts.emplace_back(text);
+    if (align != RECOMP_GUIDE_LEFT) return;
+    right = std::max(right, x + recomp_guide_text_width(scale, text));
+    if (y < PanelTop) lowest = std::max(lowest, y);
+}
+
+extern "C" void recomp_guide_paint_button(float x, float y, bool is_chosen, const char *label)
+{
+    (void)x;
+    if (is_chosen) chosen = buttons;
+    ++buttons;
+    lowest = std::max(lowest, y);
+    texts.emplace_back(label);
+}
+
+extern "C" void recomp_guide_paint_panel(float x, float y, float width, float height)
+{
+    (void)x, (void)y, (void)width, (void)height;
+    panel = true;
 }
 
 static void check(bool condition, const char *what)
@@ -24,10 +51,14 @@ static void check(bool condition, const char *what)
     ++failures;
 }
 
-static std::uint32_t shown()
+// Draws a frame; false when the guide leaves it to the menu.
+static bool shown()
 {
-    static std::vector<RecompOverlayQuad> quads(RECOMP_OVERLAY_MAX_QUADS);
-    return recomp_overlay_screen_take(quads.data(), RECOMP_OVERLAY_MAX_QUADS);
+    backdrop = panel = false;
+    buttons = chosen = 0u;
+    texts.clear();
+    right = lowest = 0.0f;
+    return recomp_guide_menu_paint();
 }
 
 static RecompInputGamepad press(std::uint16_t buttons, int analog = -1)
@@ -66,37 +97,44 @@ static void checkPages()
             check(chapters.find(name) == std::string::npos, "a chapter's pages follow each other");
             chapters += name;
         }
-        check(recomp_overlay_text_width(page.title, 3.0f) <= 552.0f, "the title fits");
         unsigned stars = 0u;
-        bool ascii = true;
+        bool ascii = true, markup = true;
         for (const char *c = page.body; *c != '\0'; ++c) {
             if (*c == '\n') check(stars % 2u == 0u, "a highlight ends in its paragraph");
             stars += *c == '*';
             ascii = ascii && (*c == '\n' || (*c >= ' ' && *c <= '~'));
+            // The game's text routine reads @ and ] as markup.
+            if (*c == '@') markup = markup && c[1] != '\0' && std::strchr("ABXY", c[1]) != nullptr;
+            markup = markup && *c != ']';
         }
         check(stars % 2u == 0u, "a highlight ends");
         check(ascii, "the font has every character");
-        check(drawBody(page.body) <= TextBottom, "the text ends above the footer");
-        recomp_overlay_screen_publish();
-        const std::uint32_t text = shown();
-        draw();
-        recomp_overlay_screen_publish();
-        check(shown() > text && shown() < RECOMP_OVERLAY_MAX_QUADS, "the page fits the overlay's quads");
+        check(markup, "@ only names a button");
+        check(shown() && backdrop && panel && buttons == 0u, "a page is drawn on the backdrop, with its help");
+        check(texts[0] == page.chapter && texts[2] == page.title, "the page is titled");
+        check(lowest <= TextBottom, "the text ends above the panel");
+        check(right <= TitleRight, "the text ends at the margin");
     }
     guide.page = 0u;
-    check(118.0f + 40.0f * static_cast<float>(chapterCount()) <= 426.0f, "the contents fit");
-    recomp_overlay_screen_publish();
 }
 
 int main()
 {
+    guide.open = true;
     guide.contents = false;
     checkPages();
     guide.contents = true;
+    for (guide.chapter = 0u; guide.chapter < chapterCount(); ++guide.chapter) {
+        check(shown() && backdrop && panel && buttons == chapterCount() && chosen == guide.chapter,
+            "the contents list the chapters");
+        check(lowest + ListStep / 2.0f <= PanelTop && right <= TitleRight, "the contents fit");
+    }
+    guide.chapter = 0u;
+    guide.open = false;
 
     recomp_guide_menu_open();
     recomp_guide_menu_frame(true);
-    check(!recomp_guide_menu_installed() && shown() == 0u, "a run without it never opens");
+    check(!recomp_guide_menu_installed() && !shown(), "a run without it never opens");
 
     recomp_guide_menu_install();
     RecompInputGamepad a = press(0u, RECOMP_INPUT_ANALOG_A);
@@ -108,7 +146,7 @@ int main()
     recomp_guide_menu_filter(0u, &a);
     recomp_guide_menu_frame(true);
     check(guide.contents && idle(a), "the A that opened it, still held, chooses nothing");
-    check(shown() > 0u && masks == 1u, "open, it draws and hides the menu's list");
+    check(shown() && recomp_guide_menu_is_open(), "open, it draws in place of the menu's list");
     RecompInputGamepad none{};
     recomp_guide_menu_filter(0u, &none);
 
@@ -128,7 +166,7 @@ int main()
     RecompInputGamepad b = press(0u, RECOMP_INPUT_ANALOG_B);
     recomp_guide_menu_filter(0u, &b);
     recomp_guide_menu_frame(true);
-    check(!guide.open && shown() == 0u && masks == 0u, "B closes it and the menu shows again");
+    check(!guide.open && !shown(), "B closes it and the menu shows again");
     b = press(0u, RECOMP_INPUT_ANALOG_B);
     recomp_guide_menu_filter(0u, &b);
     check(idle(b), "the B that closed it does not reach the menu");
@@ -141,7 +179,7 @@ int main()
     recomp_guide_menu_open();
     recomp_guide_menu_frame(true);
     recomp_guide_menu_frame(false);
-    check(!guide.open && shown() == 0u && masks == 0u, "leaving the main menu closes it");
+    check(!guide.open && !shown(), "leaving the main menu closes it");
 
     if (failures != 0) return 1;
     std::printf("guide menu test passed\n");

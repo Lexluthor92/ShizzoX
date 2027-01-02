@@ -8,13 +8,13 @@ const RecompGuidePage recomp_guide_pages[] = {
     {"CONTROLS", "CONTROLLER",
         "# In a match\n"
         "*Left stick* or *D-pad*: move and aim\n"
-        "*A* strong attack, *X* soft attack\n"
-        "*B* strong receive, *Y* soft receive\n"
+        "@A strong attack, @X soft attack\n"
+        "@B strong receive, @Y soft receive\n"
         "*Right stick*: tell your partner where to play\n"
         "*START*: pause\n"
         "# In the menus\n"
-        "*A* or *START* confirms, *B* or *BACK* goes back\n"
-        "*X* opens your items on the island\n"
+        "@A or *START* confirms, @B or *BACK* goes back\n"
+        "@X opens your items on the island\n"
         "# Music\n"
         "*LB* skips to the next song, *RB* replays it\n"
         "To change the buttons: *Controller Settings*"},
@@ -37,7 +37,7 @@ const RecompGuidePage recomp_guide_pages[] = {
         "*Continue* goes back to the match, *Calibration* sets how the buttons respond and *Give Up* "
         "concedes the match."},
     {"THE MATCH", "SERVING",
-        "Pick your spot with *Up* and *Down*. Press *A* to throw the ball up, then *A* again as it comes "
+        "Pick your spot with *Up* and *Down*. Press @A to throw the ball up, then @A again as it comes "
         "down. Hold a direction to choose where it lands.\n"
         "What you hold during the throw picks the serve:\n"
         "# Nothing: overhand\n"
@@ -48,23 +48,23 @@ const RecompGuidePage recomp_guide_pages[] = {
         "The hardest to time, and the strongest."},
     {"THE MATCH", "RECEIVING AND SETTING",
         "# Receive\n"
-        "Get under the serve or the spike and press *Y*.\n"
+        "Get under the serve or the spike and press @Y.\n"
         "# Set\n"
-        "Press a receive button just as your partner touches the ball. *B* sends a long set to the net, "
-        "ready to spike. *Y* gives a quick one when she is at the back. *Up* and *Down* aim it.\n"
+        "Press a receive button just as your partner touches the ball. @B sends a long set to the net, "
+        "ready to spike. @Y gives a quick one when she is at the back. *Up* and *Down* aim it.\n"
         "# Two-touch attack\n"
-        "Receive with *B* and your partner attacks at once. Press *B* while she receives and the attack "
+        "Receive with @B and your partner attacks at once. Press @B while she receives and the attack "
         "is yours."},
     {"THE MATCH", "SPIKING AND BLOCKING",
         "# Spike\n"
-        "Hold a direction and press *A* when the ball is in reach. Waiting for the right moment matters "
+        "Hold a direction and press @A when the ball is in reach. Waiting for the right moment matters "
         "more than being early.\n"
         "# Feint\n"
-        "*X* drops the ball softly, good against a team that has jumped to block.\n"
+        "@X drops the ball softly, good against a team that has jumped to block.\n"
         "# Back attack\n"
         "A spike from the back of the court covers a wider area.\n"
         "# Block\n"
-        "At the net, press *A* as the other team spikes."},
+        "At the net, press @A as the other team spikes."},
     {"THE MATCH", "YOUR PARTNER",
         "She places herself, but the *right stick* gives her orders:\n"
         "# Toward the net\n"
@@ -81,7 +81,7 @@ const RecompGuidePage recomp_guide_pages[] = {
         "To save, choose *Quit the game* at the pool or at the hotel.\n"
         "When a vacation is over, starting again from its save keeps part of what you had."},
     {"VACATION", "MEETING THE OTHERS",
-        "On the map, *Left* and *Right* choose a place and *A* goes there. Where someone is waiting, a "
+        "On the map, *Left* and *Right* choose a place and @A goes there. Where someone is waiting, a "
         "menu opens:\n"
         "# Play\n"
         "A match against that pair, for prize money. You need a partner first.\n"
@@ -96,7 +96,7 @@ const RecompGuidePage recomp_guide_pages[] = {
         "cannot be wrapped again.\n"
         "Every girl has her own taste. What delights one can annoy another.\n"
         "# Your items\n"
-        "*X* opens them on the map and in most places. Change swimsuit there, or put on a hat or "
+        "@X opens them on the map and in most places. Change swimsuit there, or put on a hat or "
         "sunglasses.\n"
         "# Tan\n"
         "The sun tans your girl. Sunblock prevents it, and tanning oil speeds it up."},
@@ -104,8 +104,8 @@ const RecompGuidePage recomp_guide_pages[] = {
         "Going somewhere on your own, or resting at the pool, plays a scene with a camera you control:\n"
         "*Left stick*: change the view\n"
         "*Right stick*: move the camera\n"
-        "*X* or *RT*: zoom\n"
-        "*Y* or *LT*: switch\n"
+        "@X or *RT*: zoom\n"
+        "@Y or *LT*: switch\n"
         "*Click a stick*: set the camera position\n"
         "The scene depends on several things, so come back at another time."},
     {"THE ISLAND", "POOL",
@@ -113,7 +113,7 @@ const RecompGuidePage recomp_guide_pages[] = {
         "# Take a rest\n"
         "Lets time pass.\n"
         "# Hopping game\n"
-        "Cross the pool on the floating pads. *X* and *Y* jump to the next pad, *A* and *B* jump two "
+        "Cross the pool on the floating pads. @X and @Y jump to the next pad, @A and @B jump two "
         "pads. The faster you are, the better the prize.\n"
         "# View items\n"
         "A good place to see a new swimsuit.\n"
@@ -133,9 +133,9 @@ const RecompGuidePage recomp_guide_pages[] = {
         "Swimsuits. What is on sale changes every day.\n"
         "# Accessory Shop\n"
         "Hats, sunglasses, shoes and more, near the harbor. There is talk of other, stranger shops...\n"
-        "In a shop, *X* tells you whether you have bought an item before.\n"
+        "In a shop, @X tells you whether you have bought an item before.\n"
         "# Radio Station\n"
-        "Choose the songs you hear, with one list for the day and one for the night. *A* adds a song."},
+        "Choose the songs you hear, with one list for the day and one for the night. @A adds a song."},
     {"THE ISLAND", "HOTEL",
         "Your evenings are spent here.\n"
         "*Go to the Casino*: see the next chapter\n"
@@ -174,7 +174,7 @@ const RecompGuidePage recomp_guide_pages[] = {
         "the game on this machine."},
     {"TIPS", "BEFORE YOU GO",
         "# Two buttons are enough\n"
-        "Start with *A* to attack and *B* to pass. The rest can wait.\n"
+        "Start with @A to attack and @B to pass. The rest can wait.\n"
         "# Let the ball come\n"
         "Spike late rather than early. A perfect hit leaves a trail behind the ball.\n"
         "# Remember her taste\n"

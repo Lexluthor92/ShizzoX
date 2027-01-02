@@ -1,8 +1,9 @@
 # The main menu's guide
 
 The main menu has a **GUIDE** item above QUIT. It opens a guide to the game
-over the menu's own scenery: the controls, the rules, the vacation, the
-island's places, the Casino, Exhibition and a few tips, in 19 short pages.
+in the look of the game's own settings screens: the controls, the rules, the
+vacation, the island's places, the Casino, Exhibition and a few tips, in 19
+short pages.
 
 ## Use
 
@@ -25,7 +26,8 @@ not add pictures or screenshots of it. The button names follow the Digital
 controls the port starts with, where X and Y replace a light press of A and
 B.
 
-`guide_menu_test.cpp` fails if a page does not fit its panel.
+In a page, a line that starts with `# ` is a heading, `*stars*` highlight,
+and `@A`, `@B`, `@X` and `@Y` are the game's button pictures.
 
 ## How it works
 
@@ -35,25 +37,45 @@ for it, and the adapter opens the guide.
 
 `guide_menu.cpp` runs it. `netplay_launch.cpp` passes it each controller
 sample before the online menu sees it, and calls it once a frame. While it is
-open:
+open, the game gets an idle controller, and after closing it gets none of the
+input until every button is up. If the game leaves the main menu by itself,
+the guide closes.
 
-- the game gets an idle controller, and after closing it gets none of the
-  input until every button is up;
-- the menu's logo and list are left out of the picture with the draw
-  adapter's screen mask (`recomp_d3d_draw_set_screen_mask`), which drops the
-  2D quads that do not cover the whole screen, so the island stays visible;
-- the page is drawn with the overlay the online menu uses
-  (`overlay_screen.h`). `recomp_overlay_prose` is that overlay's font with
-  lower case added.
+`guide_paint.c` draws it with the game's own menu routines, so its font,
+buttons, glass panel and blurred scenery are the ones of Controller Settings,
+at any resolution. Nothing of the game is copied here: the routines read
+their pictures from the player's own disc. These are seams into generated
+code, described in
+[`game-ui-construction.md`](wayfinder/research/game-ui-construction.md):
 
-If the game leaves the main menu by itself, the guide closes.
+| Routine | Use |
+|---|---|
+| `0x0008DD10` | Draws a list widget. While the guide is open, the guide draws in place of list 0, the main menu's |
+| `0x0008B7F0` | Draws the logo over the main menu; left out while the guide is open |
+| `0x00094FD0`, `0x0008C910` | Blur the frame so far and dim it, as the settings screens do |
+| `0x000982E0` | A frame: style 4 is a list's button, style 0 the message panel |
+| `0x00093A80`, `0x000962C0` | Draw a line of text and measure one |
+| `0x00037F80` | Resets the drawing state between them |
+
+The two widget draws are called through pointers, so
+`recomp_guide_paint_lookup_manual()` takes them over without a change to the
+generated program.
+
+Lines are wrapped by the font's own widths, which only a game copy has. If a
+page runs past the help panel, the runner's log says so
+(`recomp guide: page ...`).
 
 ## Checks
 
-`guide_menu_test.cpp` checks that every page fits, the keys, the input kept
-from the game and the closing. `viewer_menu_test.c` checks the menu's rows
-with and without MODEL VIEWER and GUIDE, on synthetic guest memory.
+`guide_menu_test.cpp` checks that every page fits with a stand-in for the
+font's widths, the keys, the input kept from the game and the closing.
+`guide_paint_test.c` checks what is asked of the game's routines, and
+`viewer_menu_test.c` the menu's rows with and without MODEL VIEWER and GUIDE,
+on synthetic guest memory.
 
-Not yet checked in the game: how five rows sit against the logo, what the
-screen mask leaves of the menu's picture, whether the main menu stays up by
-itself for as long as someone reads, and Windows and macOS builds.
+In a Linux run with Mesa's software Vulkan driver, every page fitted, the
+guide stayed open for almost three minutes without input, closing it brought the
+menu back, and it drew at 720 x 480 and at 1920 x 1080. With MODEL VIEWER
+the list has five rows and its first button covers part of the logo's name.
+
+Not yet checked: this look on a player's machine, and Windows and macOS.

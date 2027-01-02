@@ -1,39 +1,35 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "guide_menu.h"
 
-extern "C" {
-#include "d3d_draw_adapter.h"
-}
+#include "guide_paint.h"
 #include "guide_text.h"
 #include "input_pulse_source.h"
-#include "overlay_screen.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 
 enum Key : std::uint16_t { Up = 1u, Down = 2u, Left = 4u, Right = 8u, Confirm = 0x10u, Back = 0x20u };
 
-constexpr std::uint32_t White = 0xffffffffu, Gray = 0xffb4bcc8u, Yellow = 0xffffd040u, Blue = 0xff2878c8u,
-    Shade = 0x50000000u, Panel = 0xd80a1830u, Rule = 0xff486080u;
-
-// The overlay's 640 x 480 space (overlay_screen.h).
-constexpr float PanelLeft = 24.0f, PanelTop = 20.0f, PanelWidth = 592.0f, PanelHeight = 440.0f;
-constexpr float TextLeft = 44.0f, TextTop = 106.0f;
-constexpr float Scale = 2.0f, Advance = 6.0f * Scale, LineStep = 20.0f, ParagraphGap = 6.0f;
-constexpr std::size_t LineCharacters = 46u;
-
-// The menu's logo and list are 2D quads on its 720 x 480 screen and the island
-// behind them is not. A quad that covers the screen, such as a fade, is not
-// wholly inside this and still draws.
-constexpr float MenuMask[1][4] = {{1.0f, 1.0f, 719.0f, 479.0f}};
+// Pixels of the menu's 720 x 480 screen, after its Controller Settings screen.
+constexpr float TitleLeft = 56.0f, TitleRight = 664.0f, TitleTop = 45.0f, SubtitleLeft = 80.0f, SubtitleTop = 78.0f;
+constexpr float ListCenter = 194.0f, ListTop = 116.0f, ListStep = 38.0f;
+constexpr float AsideLeft = 370.0f, AsideStep = 30.0f;
+constexpr float PanelLeft = 56.0f, PanelTop = 400.0f, PanelWidth = 608.0f, PanelHeight = 44.0f;
+constexpr float HelpLeft = 72.0f, HelpTop = 421.0f;
+constexpr float TextLeft = 80.0f, TextRight = 664.0f, TextTop = 110.0f, TextBottom = 386.0f;
+constexpr float TitleScale = 1.6f, SubtitleScale = 0.875f, HelpScale = 0.9f, TextScale = 0.84f;
+constexpr float LineStep = 21.0f, HeadingGap = 6.0f;
 
 struct Guide {
     std::mutex lock; // the game may sample pads on another guest thread than it presents from
-    bool installed = false, open = false, contents = true, drawn = false;
+    bool installed = false, open = false, contents = true;
     bool swallow = false; // after closing, the game waits until every button is up
     unsigned chapter = 0u, page = 0u, repeat = 0u;
     std::uint16_t held[RECOMP_INPUT_PORT_COUNT]{};
@@ -103,33 +99,22 @@ void update(std::uint16_t keys)
     }
 }
 
-// One wrapped line; *stars* switch the highlight, which carries over to the next line.
-void drawLine(float y, const std::string &line, std::uint32_t color, bool &highlight)
-{
-    float x = TextLeft;
-    std::size_t start = 0u;
-    for (;;) {
-        const std::size_t star = line.find('*', start);
-        const std::string run = line.substr(start, star == std::string::npos ? star : star - start);
-        recomp_overlay_prose(x, y, Scale, highlight ? Yellow : color, run.c_str());
-        x += Advance * static_cast<float>(run.size());
-        if (star == std::string::npos) return;
-        highlight = !highlight;
-        start = star + 1u;
-    }
-}
+// A page's wrapped lines, measured with the game's font once per page.
+struct Run {
+    float x;
+    std::uint32_t color;
+    std::string text;
+};
+struct Line {
+    float y;
+    std::vector<Run> runs;
+};
 
-std::size_t visible(const std::string &text)
+std::vector<Line> layOut(const char *body)
 {
-    std::size_t count = 0u;
-    for (const char c : text) count += c != '*';
-    return count;
-}
-
-// Draws a page's text wrapped to the panel; returns where the last line ends.
-float drawBody(const char *body)
-{
-    float y = TextTop, bottom = TextTop;
+    std::vector<Line> lines;
+    const float space = recomp_guide_text_width(TextScale, "n n") - recomp_guide_text_width(TextScale, "nn");
+    float y = TextTop;
     const std::string text = body;
     for (std::size_t start = 0u; start <= text.size();) {
         std::size_t end = text.find('\n', start);
@@ -139,59 +124,89 @@ float drawBody(const char *body)
         const bool heading = paragraph.compare(0u, 2u, "# ") == 0;
         if (heading) {
             paragraph.erase(0u, 2u);
-            if (y > TextTop) y += ParagraphGap;
+            if (!lines.empty()) y += HeadingGap;
         }
-        const std::uint32_t color = heading ? Yellow : White;
         bool highlight = false;
-        std::string line;
+        float x = TextLeft;
+        lines.push_back({y, {}});
         for (std::size_t at = 0u; at < paragraph.size();) {
-            std::size_t space = paragraph.find(' ', at);
-            if (space == std::string::npos) space = paragraph.size();
-            const std::string word = paragraph.substr(at, space - at);
-            at = space + 1u;
-            if (!line.empty() && visible(line) + 1u + visible(word) > LineCharacters) {
-                drawLine(y, line, color, highlight);
-                y += LineStep;
-                line.clear();
+            std::size_t gap = paragraph.find(' ', at);
+            if (gap == std::string::npos) gap = paragraph.size();
+            // One word, in runs: *stars* switch the highlight.
+            std::vector<Run> word;
+            float width = 0.0f;
+            for (std::size_t from = at; from < gap;) {
+                const std::size_t star = std::min(paragraph.find('*', from), gap);
+                if (star > from) {
+                    const std::string piece = paragraph.substr(from, star - from);
+                    word.push_back({width, heading ? RECOMP_GUIDE_GREEN : highlight ? RECOMP_GUIDE_YELLOW
+                        : RECOMP_GUIDE_WHITE, piece});
+                    width += recomp_guide_text_width(TextScale, piece.c_str());
+                }
+                if (star == gap) break;
+                highlight = !highlight;
+                from = star + 1u;
             }
-            line += (line.empty() ? "" : " ") + word;
+            at = gap + 1u;
+            if (x > TextLeft && x + width > TextRight) {
+                y += LineStep;
+                x = TextLeft;
+                lines.push_back({y, {}});
+            }
+            for (Run &run : word) {
+                run.x += x;
+                lines.back().runs.push_back(std::move(run));
+            }
+            x += width + space;
         }
-        drawLine(y, line, color, highlight);
-        bottom = y + 9.0f * Scale;
-        y += LineStep + (heading ? 0.0f : ParagraphGap);
+        y += LineStep;
     }
-    return bottom;
+    return lines;
 }
 
-void draw()
+void paintContents()
 {
-    // Past the edges, to shade a wide window too.
-    recomp_overlay_rect(-1000.0f, 0.0f, 2640.0f, 480.0f, Shade);
-    recomp_overlay_rect(PanelLeft, PanelTop, PanelWidth, PanelHeight, Panel);
-    recomp_overlay_rect(PanelLeft, PanelTop, PanelWidth, 4.0f, Blue);
-    recomp_overlay_rect(TextLeft, 92.0f, 552.0f, 2.0f, Rule);
-    recomp_overlay_rect(TextLeft, 426.0f, 552.0f, 2.0f, Rule);
-    if (guide.contents) {
-        recomp_overlay_text(TextLeft, 46.0f, 4.0f, White, "GUIDE");
-        unsigned chapter = 0u;
-        for (unsigned page = 0u; page < recomp_guide_page_count; ++page) {
-            if (!startsChapter(page)) continue;
-            const float y = 118.0f + 40.0f * static_cast<float>(chapter);
-            const bool selected = chapter++ == guide.chapter;
-            if (selected) recomp_overlay_rect(TextLeft, y - 8.0f, 552.0f, 37.0f, Blue);
-            recomp_overlay_text(TextLeft + 16.0f, y, 3.0f, selected ? White : Gray, recomp_guide_pages[page].chapter);
+    recomp_guide_paint_text(TitleLeft, TitleTop, RECOMP_GUIDE_LEFT, TitleScale, RECOMP_GUIDE_GREEN, "GUIDE");
+    unsigned chapter = 0u, aside = 0u;
+    for (unsigned page = 0u; page < recomp_guide_page_count; ++page) {
+        if (startsChapter(page)) {
+            recomp_guide_paint_button(ListCenter, ListTop + ListStep * static_cast<float>(chapter),
+                chapter == guide.chapter, recomp_guide_pages[page].chapter);
+            ++chapter;
         }
-        recomp_overlay_text(TextLeft, 438.0f, Scale, Gray, "UP/DOWN CHOOSE   A READ   B MAIN MENU");
-        return;
+        if (chapterOf(page) == guide.chapter)
+            recomp_guide_paint_text(AsideLeft, ListTop + AsideStep * static_cast<float>(aside++), RECOMP_GUIDE_LEFT,
+                HelpScale, RECOMP_GUIDE_WHITE, recomp_guide_pages[page].title);
     }
+    recomp_guide_paint_panel(PanelLeft, PanelTop, PanelWidth, PanelHeight);
+    recomp_guide_paint_text(HelpLeft, HelpTop, RECOMP_GUIDE_LEFT, HelpScale, RECOMP_GUIDE_WHITE,
+        "@A Read   @B Main menu");
+}
+
+void paintPage()
+{
+    static unsigned laidOut = ~0u;
+    static std::vector<Line> lines;
     const RecompGuidePage &page = recomp_guide_pages[guide.page];
+    if (laidOut != guide.page) {
+        lines = layOut(page.body);
+        laidOut = guide.page;
+        if (lines.back().y > TextBottom)
+            std::fprintf(stderr, "recomp guide: page %u ends at %.0f, past %.0f\n", guide.page + 1u,
+                lines.back().y, TextBottom);
+    }
     char number[16];
     std::snprintf(number, sizeof number, "%u/%u", guide.page + 1u, recomp_guide_page_count);
-    recomp_overlay_text(TextLeft, 36.0f, Scale, Gray, page.chapter);
-    recomp_overlay_text(596.0f - recomp_overlay_text_width(number, Scale), 36.0f, Scale, Gray, number);
-    recomp_overlay_text(TextLeft, 60.0f, 3.0f, White, page.title);
-    drawBody(page.body);
-    recomp_overlay_text(TextLeft, 438.0f, Scale, Gray, "LEFT/RIGHT TURN THE PAGE   B CONTENTS");
+    recomp_guide_paint_text(TitleLeft, TitleTop, RECOMP_GUIDE_LEFT, TitleScale, RECOMP_GUIDE_GREEN, page.chapter);
+    recomp_guide_paint_text(TitleRight, TitleTop, RECOMP_GUIDE_RIGHT, SubtitleScale, RECOMP_GUIDE_WHITE, number);
+    recomp_guide_paint_text(SubtitleLeft, SubtitleTop, RECOMP_GUIDE_LEFT, SubtitleScale, RECOMP_GUIDE_YELLOW,
+        page.title);
+    for (const Line &line : lines)
+        for (const Run &run : line.runs)
+            recomp_guide_paint_text(run.x, line.y, RECOMP_GUIDE_LEFT, TextScale, run.color, run.text.c_str());
+    recomp_guide_paint_panel(PanelLeft, PanelTop, PanelWidth, PanelHeight);
+    recomp_guide_paint_text(HelpLeft, HelpTop, RECOMP_GUIDE_LEFT, HelpScale, RECOMP_GUIDE_WHITE,
+        "Left, Right: turn the page   @B Contents");
 }
 
 } // namespace
@@ -217,6 +232,12 @@ void recomp_guide_menu_open(void)
     guide.repeat = 0u;
 }
 
+bool recomp_guide_menu_is_open(void)
+{
+    std::lock_guard<std::mutex> guard(guide.lock);
+    return guide.open;
+}
+
 void recomp_guide_menu_frame(bool main_menu)
 {
     std::lock_guard<std::mutex> guard(guide.lock);
@@ -235,16 +256,16 @@ void recomp_guide_menu_frame(bool main_menu)
         else if (++guide.repeat >= 18u && (guide.repeat - 18u) % 4u == 0u) keys |= directions;
         update(keys);
     }
-    if (guide.open) {
-        if (!guide.drawn) recomp_d3d_draw_set_screen_mask(MenuMask, 1u);
-        draw();
-        recomp_overlay_screen_publish();
-        guide.drawn = true;
-    } else if (guide.drawn) {
-        recomp_d3d_draw_set_screen_mask(nullptr, 0u);
-        recomp_overlay_screen_publish(); // nothing queued: clears the screen
-        guide.drawn = false;
-    }
+}
+
+bool recomp_guide_menu_paint(void)
+{
+    std::lock_guard<std::mutex> guard(guide.lock);
+    if (!guide.open) return false;
+    recomp_guide_paint_backdrop();
+    if (guide.contents) paintContents();
+    else paintPage();
+    return true;
 }
 
 void recomp_guide_menu_filter(std::uint32_t port, RecompInputGamepad *pad)
