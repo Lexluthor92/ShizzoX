@@ -38,7 +38,8 @@ enum {
 
 static bool viewer;
 bool recomp_viewer_menu_requested(void) { return viewer; }
-uint32_t recomp_kernel_allocate_pool(uint32_t size) { (void)size; return TEST_POOL; }
+static bool pool_out;
+uint32_t recomp_kernel_allocate_pool(uint32_t size) { (void)size; return pool_out ? 0u : TEST_POOL; }
 
 static uint32_t texts[10];
 static unsigned text_count, rows_made, opened;
@@ -165,6 +166,16 @@ static void start(unsigned which)
 int main(void)
 {
     CHECK(recomp_auto_player_lookup_manual(0x1234u) == NULL);
+
+    /* Without memory for the Player row there is no list, and she stays the
+       player's. First, because the label is made once. */
+    start(0);
+    pool_out = true;
+    press(CONFIRM);
+    CHECK(opened == 0u && byte(picks(0) + PICKS_DONE) == 1u);
+    CHECK(byte(cpu(0)) == 0u && byte(LEVEL) == 5u);
+    CHECK(byte(choice(0) + CHOICE_PERSON) == 1u);
+    pool_out = false;
 
     for (unsigned which = 0; which < 2u; ++which) {
         for (unsigned row = 0; row < ROW_COUNT; ++row) {

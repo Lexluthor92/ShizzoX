@@ -176,6 +176,7 @@ static uint32_t list_row(unsigned slot)
                     (int16_t)*recomp_memory_u16(list + 0x22u)) % count);
 }
 
+/* Player in this language, or 0 when the pool is out. */
 static uint32_t player_label(uint8_t language)
 {
     if (labels == 0u) {
@@ -189,12 +190,9 @@ static uint32_t player_label(uint8_t language)
 }
 
 /* Makes the attitude list the game just opened again, as the game makes it
-   (0x000F71E0), with Player in front. Without the label the list stays the
-   game's, and false is returned. */
-static bool add_player_row(unsigned slot)
+   (0x000F71E0), with Player in front. */
+static void add_player_row(unsigned slot, uint8_t language, uint32_t label)
 {
-    const uint8_t language = byte(LANGUAGE) > 1u ? 1u : byte(LANGUAGE);
-    const uint32_t label = player_label(language);
     const uint32_t columns =
         *recomp_memory_u32(*recomp_memory_u32(*recomp_memory_u32(UI_ROOT) + 0x10u) + 8u);
     const uint32_t x = (uint32_t)((int16_t)*recomp_memory_u16(columns + slot * 4u + 4u) +
@@ -203,9 +201,6 @@ static bool add_player_row(unsigned slot)
     const uint32_t row = byte(cpu(slot)) == 0u || attitude >= ATTITUDE_COUNT ?
         ROW_PLAYER : 1u + attitude;
 
-    if (label == 0u) {
-        return false;
-    }
     call_guest(LIST_CREATE, x, ROW_COUNT, slot, 0u, ROW_COUNT, LIST_Y, 0u);
     call_guest(LIST_SELECT, slot, row, 0u, 0u, 0u, 0u, 0u);
     call_guest(LIST_SET_ROW, slot, 0u, LIST_ROW_WIDTH, 0u, LIST_ROW_HEIGHT, 0u, 0u);
@@ -217,7 +212,6 @@ static bool add_player_row(unsigned slot)
             *recomp_memory_u32(STRINGS + (string * 3u + language) * 4u), 0u, 0u);
     }
     call_guest(LIST_OPEN, slot, 0u, 0u, LIST_OPEN_FRAMES, 0u, 0u, 0u);
-    return true;
 }
 
 static void character_select_update(void)
@@ -234,11 +228,18 @@ static void character_select_update(void)
     step = *recomp_memory_u32(picks(slot) + PICKS_STEP);
     person = byte(choice(slot) + CHOICE_PERSON);
     if (step == STEP_SWIMSUIT && person != 0u) {
+        const uint8_t language = byte(LANGUAGE) > 1u ? 1u : byte(LANGUAGE);
+        const uint32_t label = player_label(language);
+
+        if (label == 0u) {
+            sub_000F6670(); /* no Player row to offer, so no list: as before */
+            return;
+        }
         set_byte(choice(slot) + CHOICE_PERSON, 0u);
         sub_000F6670();
         set_byte(choice(slot) + CHOICE_PERSON, person);
         if (*recomp_memory_u32(picks(slot) + PICKS_STEP) == STEP_ATTITUDE) {
-            (void)add_player_row(slot);
+            add_player_row(slot, language, label);
         }
         return;
     }
