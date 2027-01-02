@@ -83,6 +83,8 @@ four rows in both languages, Down moved through them, each row left the CPU
 byte and level above, going back left them alone, Two Players skipped the
 list, and the game's own list for a CPU girl kept its three rows.
 
-Not checked: a run of the game. Nobody has yet seen the list on screen, a
-match with the player's girl played by the CPU, or the difference between the
-three attitudes on her.
+Played on Linux by a person: with Player they played her, with an attitude the
+CPU did, and the attitude seemed to change how the match went. That is an
+impression of play, not a measurement.
+
+Not checked: Windows and macOS.
