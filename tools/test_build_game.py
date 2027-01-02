@@ -124,6 +124,20 @@ class ProgramManifestTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "parity check failed"):
                 verify_files(root, expected)
 
+    def test_bp_copies_are_sign_extended(self):
+        """The full-screen location picture landed at x=65521 instead of -15."""
+        with tempfile.TemporaryDirectory() as folder:
+            generated = Path(folder)
+            chunk = generated / "recomp_0000.c"
+            kept = (b"    ecx = ZX16(LO16(ebp));\r\n    SET_LO16(eax, LO16(ebp));\r\n"
+                    b"    edx = SX16(LO16(edi));\r\n    { uint32_t _tmp = LO16(ebp);\r\n")
+            chunk.write_bytes(b"    eax = LO16(ebp);\r\n    edi = LO16(esp);\r\n" + kept)
+            self.assertEqual(build_game.sign_extend_bp(generated), 2)
+            self.assertEqual(chunk.read_bytes(),
+                             b"    eax = SX16(LO16(ebp));\r\n    edi = SX16(LO16(esp));\r\n" + kept)
+            with self.assertRaisesRegex(ValueError, "lifter may have changed"):
+                build_game.sign_extend_bp(generated)
+
     def test_variable_chunks_and_cmake_authentication(self):
         private = ROOT / "private"
         private.mkdir(exist_ok=True)
