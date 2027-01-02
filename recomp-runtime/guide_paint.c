@@ -137,7 +137,7 @@ static void line(float x, float y, RecompGuideAlign align, float scale, uint32_t
     if (at == 0u) return;
     *recomp_memory_u32(at) = 0x01070018u;
     *recomp_memory_u32(at + 4u) = at + BLOCK_TEXT;
-    *recomp_memory_u32(at + 8u) = 0u;
+    *recomp_memory_u32(at + 8u) = 0xff000000u; /* opaque; the place is in the arguments */
     *recomp_memory_u32(at + 0xCu) = argb;
     /* Vertically centered; 0x1000 kerns. */
     *recomp_memory_u32(at + 0x10u) =

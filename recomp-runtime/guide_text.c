@@ -111,7 +111,7 @@ const RecompGuidePage recomp_guide_pages[] = {
     {"THE ISLAND", "POOL",
         "The pool is open until the evening.\n"
         "# Take a rest\n"
-        "Lets time pass.\n"
+        "Makes time pass.\n"
         "# Hopping game\n"
         "Cross the pool on the floating pads. @X and @Y jump to the next pad, @A and @B jump two "
         "pads. The faster you are, the better the prize.\n"

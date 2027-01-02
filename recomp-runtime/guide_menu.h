@@ -25,7 +25,8 @@ void recomp_guide_menu_frame(bool main_menu);
 /* Draws the guide with the game's menu parts (guide_paint.h); false while it
    is closed. */
 bool recomp_guide_menu_paint(void);
-/* Sees each sampled pad; while the guide is open the game gets an idle pad. */
+/* Sees each sampled pad; while the guide is open the game gets an idle pad.
+   NULL says that the port has no pad, which lets go of what it held. */
 void recomp_guide_menu_filter(uint32_t port, RecompInputGamepad *pad);
 
 #ifdef __cplusplus

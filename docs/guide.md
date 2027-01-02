@@ -12,8 +12,9 @@ short pages.
 | Contents | Up and Down choose a chapter, A or START opens it, B or BACK returns to the main menu |
 | A page | Left and Right turn the pages, through every chapter; A also goes on; B or BACK returns to the contents |
 
-Any controller works, and so does the keyboard (see
-[`recomp-controls.md`](recomp-controls.md)). GUIDE is there in ordinary
+The keyboard and the controller of any port turn the pages;
+[`recomp-controls.md`](recomp-controls.md) says which controllers were tried.
+GUIDE is there in ordinary
 offline runs. A netplay session, a replay and SyncTest leave it out, so both
 sides of a session keep the same menu.
 
@@ -50,7 +51,7 @@ code, described in
 
 | Routine | Use |
 |---|---|
-| `0x0008DD10` | Draws a list widget. While the guide is open, the guide draws in place of list 0, the main menu's |
+| `0x0008DD10` | Draws a list widget. While the guide is open, the guide draws in place of the main menu's list, list 0 |
 | `0x0008B7F0` | Draws the logo over the main menu; left out while the guide is open |
 | `0x00094FD0`, `0x0008C910` | Blur the frame so far and dim it, as the settings screens do |
 | `0x000982E0` | A frame: style 4 is a list's button, style 0 the message panel |
