@@ -395,6 +395,7 @@ add_executable(recomp_runtime_test
     program_manual.c
     free_camera_adapter.c
     viewer_menu_adapter.c
+    guide_paint.c
     animation_track.c
     animation_track_adapter.c
     animation_probe.c
@@ -793,6 +794,9 @@ if(RECOMP_PROGRAM_DIR)
         actor_pose.c
         actor_pose_adapter.c
         viewer_menu_adapter.c
+        guide_paint.c
+        guide_menu.cpp
+        guide_text.c
         viewer_scene.c
         suit_switch.c
         suit_switch_adapter.c
@@ -1134,6 +1138,9 @@ add_executable(recomp_free_camera_test free_camera.c free_camera_test.c)
 add_executable(recomp_scene_freeze_test scene_freeze.c scene_freeze_test.c)
 add_executable(recomp_actor_pose_test actor_pose.c actor_pose_test.c)
 add_executable(recomp_overlay_text_test overlay_text.c overlay_text_test.c)
+add_executable(recomp_guide_menu_test guide_text.c guide_menu_test.cpp)
+add_executable(recomp_guide_paint_test guide_paint_test.c)
+add_executable(recomp_viewer_menu_test viewer_menu_test.c viewer_scene.c overlay_text.c)
 add_executable(recomp_screenshot_test screenshot.c screenshot_test.c)
 if(WIN32)
     target_link_libraries(recomp_screenshot_test PRIVATE shell32 ole32 uuid)
@@ -1178,6 +1185,9 @@ add_test(NAME recomp-runtime-free-camera COMMAND recomp_free_camera_test)
 add_test(NAME recomp-runtime-scene-freeze COMMAND recomp_scene_freeze_test)
 add_test(NAME recomp-runtime-actor-pose COMMAND recomp_actor_pose_test)
 add_test(NAME recomp-runtime-overlay-text COMMAND recomp_overlay_text_test)
+add_test(NAME recomp-runtime-guide-menu COMMAND recomp_guide_menu_test)
+add_test(NAME recomp-runtime-guide-paint COMMAND recomp_guide_paint_test)
+add_test(NAME recomp-runtime-viewer-menu COMMAND recomp_viewer_menu_test)
 add_test(NAME recomp-runtime-screenshot COMMAND recomp_screenshot_test)
 add_test(NAME recomp-runtime-viewer-scene COMMAND recomp_viewer_scene_test)
 add_test(NAME recomp-runtime-suit-switch COMMAND recomp_suit_switch_test)
