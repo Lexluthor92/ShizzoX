@@ -3,7 +3,9 @@
 
 #include "d3d_frame_adapter.h"
 #include "free_camera_adapter.h"
+#include "guide_menu.h"
 #include "input_adapter.h"
+#include "netplay_game.h"
 #include "netplay_menu.h"
 #include "netplay_profile.h"
 #include "netplay_session.h"
@@ -79,10 +81,11 @@ bool sessionSample(std::uint32_t port, RecompInputGamepad *gamepad)
     return recomp_free_camera_sample(port, gamepad);
 }
 
-// Offline runs: the online menu sees each pad first (netplay_menu.cpp).
+// Offline runs: the guide and the online menu see each pad first (guide_menu.cpp, netplay_menu.cpp).
 bool menuSample(std::uint32_t port, RecompInputGamepad *gamepad)
 {
     const bool present = recomp_free_camera_sample(port, gamepad);
+    recomp_guide_menu_filter(port, present ? gamepad : nullptr);
     if (present) recomp_netplay_menu_filter(port, gamepad);
     return present;
 }
@@ -90,6 +93,7 @@ bool menuSample(std::uint32_t port, RecompInputGamepad *gamepad)
 void menuFrame()
 {
     recomp_netplay_menu_frame();
+    recomp_guide_menu_frame(recomp_netplay_game_main_menu());
     std::vector<std::string> session;
     if (recomp_netplay_session_room_launch(session)) recomp_runner_relaunch(session);
 }
@@ -222,6 +226,7 @@ void recomp_netplay_launch_install(std::uint8_t *ram, std::size_t size, bool wri
         const std::filesystem::path storage = launch.disc / ".recomp-storage";
         recomp_netplay_menu_install(storage, launch.digest,
             [storage] { return recomp_netplay_own_profile_name(recomp_save_partition1(storage, nullptr)); });
+        recomp_guide_menu_install();
         recomp_input_adapter_set_source(menuSample);
         recomp_d3d_swap_hook = menuFrame;
         if (!returnReason.empty() && !recomp_netplay_session_reopen_room(launch, returnReason))
