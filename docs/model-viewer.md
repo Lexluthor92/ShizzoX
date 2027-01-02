@@ -117,8 +117,10 @@ it sets the step's leaving count at `0x4D994A`.
 
 The main menu always ends with a **QUIT** item, added the same way as
 MODEL VIEWER. The game's update does nothing for it; the runner then exits
-with code 0, the way closing the window does. With MODEL VIEWER shown the
-list has four rows, so it starts one 40-pixel row higher (y 280, not 320).
+with code 0, the way closing the window does. Each row past the third starts
+the list one 40-pixel row higher (y 320 for three rows, 280 for four).
+Offline runs also have [GUIDE](guide.md) above QUIT, so the list has four
+rows, or five with MODEL VIEWER (y 240).
 QUIT has not been play-tested yet.
 
 ## Verification

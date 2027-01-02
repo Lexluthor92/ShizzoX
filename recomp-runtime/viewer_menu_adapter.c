@@ -7,6 +7,7 @@
 #ifdef RECOMP_FULL_PROGRAM
 #include "kernel_abi.h"
 #include "actor_pose_adapter.h"
+#include "guide_menu.h"
 #include "suit_switch_adapter.h"
 #include "free_camera_adapter.h"
 #include "scene_freeze_adapter.h"
@@ -70,9 +71,13 @@
    title step has run STEP_SETTLE_FRAMES (0x4D994C), it sets the step's
    leaving count at 0x4D994A, as CPU Exhibition does.
 
+   GUIDE: an item in offline runs. The game's update ignores it, and
+   guide_menu.cpp draws the pages over the menu, which keeps running with no
+   input until the guide is closed.
+
    QUIT: the last item, always shown. The game's update ignores it, and the
-   runner then exits the way closing the window does. With MODEL VIEWER as
-   well the list has four rows, so it starts a row higher to stay on screen. */
+   runner then exits the way closing the window does. Each row past the third
+   starts the list a row higher, so it stays on screen. */
 enum {
     MAIN_MENU_SETUP = 0x000F3B30u,
     MAIN_MENU_UPDATE = 0x000F3E40u,
@@ -143,13 +148,14 @@ enum {
 };
 
 static const char LABEL[] = "MODEL VIEWER";
+static const char GUIDE_LABEL[] = "GUIDE";
 static const char QUIT_LABEL[] = "QUIT";
 
 void sub_000F3B30(void);
 void sub_000F3E40(void);
 
 static int enabled = -1;
-static uint32_t label, quit_label;
+static uint32_t label, guide_label, quit_label;
 static bool requested;
 
 static enum {
@@ -316,15 +322,21 @@ static uint32_t guest_text(uint32_t *slot, const char *text, uint32_t size)
     return *slot;
 }
 
-/* Rows after the game's two: MODEL VIEWER when enabled, then QUIT. */
+/* Rows after the game's two: MODEL VIEWER when enabled, GUIDE in offline
+   runs, then QUIT. */
 static uint32_t viewer_item(void)
 {
     return viewer_enabled() ? 2u : UINT32_MAX;
 }
 
+static uint32_t guide_item(void)
+{
+    return !recomp_guide_menu_installed() ? UINT32_MAX : viewer_enabled() ? 3u : 2u;
+}
+
 static uint32_t quit_item(void)
 {
-    return viewer_enabled() ? 3u : 2u;
+    return 2u + (viewer_enabled() ? 1u : 0u) + (recomp_guide_menu_installed() ? 1u : 0u);
 }
 
 /* The setup made a two-row list; make it again with the extra rows and
@@ -333,11 +345,15 @@ static void add_items(void)
 {
     uint32_t count = *recomp_memory_u32(ITEM_COUNT);
     if (count != 2u) return;
-    uint32_t texts[4] = {*recomp_memory_u32(ITEM_TEXTS), *recomp_memory_u32(ITEM_TEXTS + 4u), 0u, 0u};
+    uint32_t texts[5] = {*recomp_memory_u32(ITEM_TEXTS), *recomp_memory_u32(ITEM_TEXTS + 4u), 0u, 0u, 0u};
     uint32_t cursor = *recomp_memory_u32(MAIN_MENU_CURSOR);
     if (viewer_enabled()) {
         texts[viewer_item()] = guest_text(&label, LABEL, sizeof LABEL);
         if (texts[viewer_item()] == 0u) return;
+    }
+    if (recomp_guide_menu_installed()) {
+        texts[guide_item()] = guest_text(&guide_label, GUIDE_LABEL, sizeof GUIDE_LABEL);
+        if (texts[guide_item()] == 0u) return;
     }
     texts[quit_item()] = guest_text(&quit_label, QUIT_LABEL, sizeof QUIT_LABEL);
     if (texts[quit_item()] == 0u) return;
@@ -394,6 +410,9 @@ static void main_menu_update(void)
         fprintf(stderr, "recomp runner: QUIT chosen from the main menu; exiting normally\n");
         recomp_d3d_frame_adapter_reset();
         recomp_stop(0, "main-menu-quit");
+    }
+    if (confirmed && cursor == guide_item() && *recomp_memory_u32(ITEM_COUNT) == quit_item() + 1u) {
+        recomp_guide_menu_open();
     }
     bool choose = confirmed && cursor == viewer_item();
     if (choose) *recomp_memory_u32(MAIN_MENU_CURSOR) = ITEM_EXHIBITION;

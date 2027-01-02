@@ -23,6 +23,9 @@ void recomp_overlay_rect(float x, float y, float width, float height, uint32_t a
 /* Text in the built-in 5 x 7 font, scale pixels per dot; returns its width.
    Lower case draws as upper case and anything else outside ASCII as '?'. */
 float recomp_overlay_text(float x, float y, float scale, uint32_t argb, const char *text);
+/* The same with real lower case, for text to read; letters such as g reach
+   two dots below the line. */
+float recomp_overlay_prose(float x, float y, float scale, uint32_t argb, const char *text);
 float recomp_overlay_text_width(const char *text, float scale);
 /* The game side hands this frame's shapes over, none to clear the screen,
    and empties the queue; a presenter takes a copy of the latest to draw. */

@@ -3,6 +3,7 @@
    queues the quads and hands them to the presenter's thread. */
 #include "overlay_screen.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 
 /* The built-in font for ' ' through '_', then '~': seven rows of five dots
@@ -75,6 +76,37 @@ static const char font[65][42] = {
     ".....|.....|.#...|#.#.#|...#.|.....|.....", /* ~ */
 };
 
+/* 'a' through 'z' for recomp_overlay_prose: nine rows, the last two below the
+   line. */
+static const char small_letters[26][54] = {
+    ".....|.....|.###.|....#|.####|#...#|.####|.....|.....", /* a */
+    "#....|#....|#.##.|##..#|#...#|#...#|####.|.....|.....", /* b */
+    ".....|.....|.###.|#...#|#....|#...#|.###.|.....|.....", /* c */
+    "....#|....#|.##.#|#..##|#...#|#...#|.####|.....|.....", /* d */
+    ".....|.....|.###.|#...#|#####|#....|.###.|.....|.....", /* e */
+    "..##.|.#..#|.#...|###..|.#...|.#...|.#...|.....|.....", /* f */
+    ".....|.....|.####|#...#|#...#|#...#|.####|....#|.###.", /* g */
+    "#....|#....|#.##.|##..#|#...#|#...#|#...#|.....|.....", /* h */
+    "..#..|.....|.##..|..#..|..#..|..#..|.###.|.....|.....", /* i */
+    "...#.|.....|..##.|...#.|...#.|...#.|...#.|#..#.|.##..", /* j */
+    "#....|#....|#..#.|#.#..|##...|#.#..|#..#.|.....|.....", /* k */
+    ".##..|..#..|..#..|..#..|..#..|..#..|.###.|.....|.....", /* l */
+    ".....|.....|##.#.|#.#.#|#.#.#|#.#.#|#.#.#|.....|.....", /* m */
+    ".....|.....|#.##.|##..#|#...#|#...#|#...#|.....|.....", /* n */
+    ".....|.....|.###.|#...#|#...#|#...#|.###.|.....|.....", /* o */
+    ".....|.....|####.|#...#|#...#|#...#|####.|#....|#....", /* p */
+    ".....|.....|.####|#...#|#...#|#...#|.####|....#|....#", /* q */
+    ".....|.....|#.##.|##..#|#....|#....|#....|.....|.....", /* r */
+    ".....|.....|.####|#....|.###.|....#|####.|.....|.....", /* s */
+    ".#...|.#...|###..|.#...|.#...|.#..#|..##.|.....|.....", /* t */
+    ".....|.....|#...#|#...#|#...#|#..##|.##.#|.....|.....", /* u */
+    ".....|.....|#...#|#...#|#...#|.#.#.|..#..|.....|.....", /* v */
+    ".....|.....|#...#|#...#|#.#.#|#.#.#|.#.#.|.....|.....", /* w */
+    ".....|.....|#...#|.#.#.|..#..|.#.#.|#...#|.....|.....", /* x */
+    ".....|.....|#...#|#...#|#...#|#...#|.####|....#|.###.", /* y */
+    ".....|.....|#####|...#.|..#..|.#...|#####|.....|.....", /* z */
+};
+
 static const char *glyph(unsigned char c)
 {
     if (c >= 'a' && c <= 'z') c = (unsigned char)(c - 'a' + 'A');
@@ -95,12 +127,13 @@ float recomp_overlay_text_width(const char *text, float scale)
     return length == 0u ? 0.0f : (float)(length * 6u - 1u) * scale;
 }
 
-float recomp_overlay_text(float x, float y, float scale, uint32_t argb, const char *text)
+static float draw_text(float x, float y, float scale, uint32_t argb, const char *text, bool prose)
 {
     for (const unsigned char *c = (const unsigned char *)text; *c != 0u; ++c) {
         if (continuation(*c)) continue;
-        const char *dots = glyph(*c);
-        for (unsigned row = 0u; row < 7u; ++row) {
+        const bool small = prose && *c >= 'a' && *c <= 'z';
+        const char *dots = small ? small_letters[*c - 'a'] : glyph(*c);
+        for (unsigned row = 0u; row < (small ? 9u : 7u); ++row) {
             const char *line = dots + row * 6u;
             /* One quad per run of lit dots. */
             for (unsigned dot = 0u; dot < 5u;) {
@@ -118,4 +151,14 @@ float recomp_overlay_text(float x, float y, float scale, uint32_t argb, const ch
         x += 6.0f * scale;
     }
     return recomp_overlay_text_width(text, scale);
+}
+
+float recomp_overlay_text(float x, float y, float scale, uint32_t argb, const char *text)
+{
+    return draw_text(x, y, scale, argb, text, false);
+}
+
+float recomp_overlay_prose(float x, float y, float scale, uint32_t argb, const char *text)
+{
+    return draw_text(x, y, scale, argb, text, true);
 }
